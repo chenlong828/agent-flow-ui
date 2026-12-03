@@ -5,6 +5,7 @@
  */
 
 import { MOCK } from '../assets/js/mock-data.js';
+import { EXPERT_CREATE_FIELDS, EXPERT_PATCH_FIELDS, EXPERT_WRITE_FIELDS } from './expert-payload.mjs';
 
 const SEED = {};
 for (const k of Object.keys(MOCK)) {
@@ -915,24 +916,39 @@ for (const k of Object.keys(MOCK)) {
     };
   }
 
-  function toolSummary(t) {
-    return { id: t.id, name: t.name, kind: TOOL_KIND[t.type] || t.kind || 'cli', status: TOOL_STATUS[t.status] || 'unverified' };
-  }
-
   function expertDto(e, detail) {
     var skills = (e.skills || []).map(function (id) { return find(MOCK.skills, id); }).filter(Boolean);
-    var tools = (e.tools || []).map(function (id) { return find(MOCK.tools, id); }).filter(Boolean);
-    return {
-      id: e.id, name: e.name, color: e.color, role: e.role, persona: (e.persona || []).slice(),
-      enabled: e.enabled !== false, skillCount: e.skillCount || skills.length,
-      toolCount: e.toolCount || tools.length,
+    var summary = {
+      id: e.id, name: e.name, color: e.color, role: e.role,
+      enabled: e.enabled !== false, persona: (e.persona || []).slice(),
+      skillCount: e.skillCount || skills.length,
       refCount: e.refCount != null ? e.refCount : workflowRefs(e.id),
-      duty: e.duty || '', skillOrder: e.skillOrder || '', verifyOrder: e.verifyOrder || '', notes: e.notes || '',
-      refs: (e.refs || []).map(function (r) { return { label: r.label, refType: r.type || r.refType, path: r.path }; }),
-      skills: skills.map(function (s) { return { id: s.id, name: s.name, categoryLabel: s.category, version: s.version, description: s.description }; }),
-      tools: detail ? tools.map(toolSummary) : [],
-      revision: rev('expert', e.id), createdAt: createdAt(e), updatedAt: createdAt(e)
+      revision: rev('expert', e.id), updatedAt: createdAt(e)
     };
+    // 列表只带 Skill 预览 {id,name}；详情带完整摘要。工具装配与参考知识已下线（迁移 0016）。
+    if (!detail) {
+      summary.skills = skills.map(function (s) { return { id: s.id, name: s.name }; });
+      return summary;
+    }
+    summary.duty = e.duty || '';
+    summary.skills = skills.map(function (s) {
+      return {
+        id: s.id, name: s.name,
+        categoryCode: CAT_CODE[s.category] || s.categoryCode || 'coding',
+        categoryLabel: s.category || CAT_LABEL[s.categoryCode] || '',
+        description: s.description || ''
+      };
+    });
+    summary.createdAt = createdAt(e);
+    return summary;
+  }
+
+  // 与 B1 http-gateway 的 assertAllowedFields 同语义：白名单外的字段返回 400。
+  function rejectUnknownExpertFields(body, allowed) {
+    var unknown = Object.keys(body || {}).filter(function (k) { return allowed.indexOf(k) < 0; });
+    if (!unknown.length) return null;
+    var reason = '未知字段 ' + unknown.join(', ');
+    return { status: 400, body: { error: { code: 'validation_error', message: '字段 body 不合法：' + reason, details: { field: 'body', reason: reason } } } };
   }
 
   function nextVersion(v) {
@@ -962,14 +978,13 @@ for (const k of Object.keys(MOCK)) {
   }
 
   function applyExpert(e, body, create) {
-    e.name = body.name; e.color = body.color; e.role = body.role;
-    e.persona = (body.persona || []).slice();
-    e.duty = body.duty || ''; e.skillOrder = body.skillOrder || ''; e.verifyOrder = body.verifyOrder || '';
-    e.notes = body.notes || '';
-    e.refs = (body.refs || []).map(function (r) { return { label: r.label, type: r.refType, path: r.path }; });
-    e.skills = (body.skillIds || e.skills || []).slice();
-    e.tools = (body.toolIds || e.tools || []).slice();
-    e.skillCount = e.skills.length; e.toolCount = e.tools.length;
+    if (body.name !== undefined) e.name = body.name;
+    if (body.color !== undefined) e.color = body.color;
+    if (body.role !== undefined) e.role = body.role;
+    if (body.persona !== undefined) e.persona = body.persona.slice();
+    if (body.duty !== undefined) e.duty = body.duty;
+    if (body.skillIds !== undefined) e.skills = body.skillIds.slice();
+    e.skillCount = (e.skills || []).length;
     if (create && body.enabled != null) e.enabled = body.enabled;
     bump('expert', e.id);
   }
@@ -1045,6 +1060,10 @@ for (const k of Object.keys(MOCK)) {
     }
     if (method === 'POST' && parts.length === 1) {
       if (kind === 'skills') return Promise.resolve({ status: 404, body: { error: { code: 'not_found', message: '技能只能通过草稿保存创建' } } });
+      if (kind === 'experts') {
+        var badCreate = rejectUnknownExpertFields(body, EXPERT_CREATE_FIELDS);
+        if (badCreate) return Promise.resolve(badCreate);
+      }
       if (arr.some(function (x) { return x.name === body.name; })) {
         return Promise.resolve({ status: 409, body: { error: { code: 'name_conflict', message: '名称已存在' } } });
       }
@@ -1056,7 +1075,7 @@ for (const k of Object.keys(MOCK)) {
         created = { id: 't-fake-' + (++seq), name: body.name, type: 'CLI', invocation: body.invocation, params: [], harness: body.harnessId, timeoutMs: 30000, status: '未验证', desc: '', refCount: 0, lastDebugM: null, runs: [] };
         applyTool(created, body); arr.push(created);
       } else {
-        created = { id: 'e-fake-' + (++seq), name: body.name, color: body.color, role: body.role, persona: [], skills: [], tools: [], duty: '', skillOrder: '', verifyOrder: '', notes: '', refs: [], enabled: true };
+        created = { id: 'e-fake-' + (++seq), name: body.name, color: body.color, role: body.role, persona: [], skills: [], duty: '', enabled: true };
         arr.push(created); applyExpert(created, body, true);
       }
       return Promise.resolve({ status: 201, body: kind === 'experts' ? expertDto(created, true) : map(created) });
@@ -1068,7 +1087,11 @@ for (const k of Object.keys(MOCK)) {
       if (!ifMatch(kindName, id, headers)) return Promise.resolve(conflict());
       if (kind === 'harnesses') applyHarness(existing, body);
       else if (kind === 'tools') applyTool(existing, body);
-      else applyExpert(existing, body, false);
+      else {
+        var badPut = rejectUnknownExpertFields(body, EXPERT_WRITE_FIELDS);
+        if (badPut) return Promise.resolve(badPut);
+        applyExpert(existing, body, false);
+      }
       return Promise.resolve({ status: 200, body: kind === 'experts' ? expertDto(existing, true) : map(existing) });
     }
     if (method === 'PATCH' && sub === 'enabled') {
@@ -1079,6 +1102,8 @@ for (const k of Object.keys(MOCK)) {
     }
     if (method === 'PATCH' && kind === 'experts') {
       if (!ifMatch('expert', id, headers)) return Promise.resolve(conflict());
+      var badPatch = rejectUnknownExpertFields(body, EXPERT_PATCH_FIELDS);
+      if (badPatch) return Promise.resolve(badPatch);
       applyExpert(existing, body, false);
       return Promise.resolve({ status: 200, body: expertDto(existing, true) });
     }

@@ -13,6 +13,7 @@
  */
 
 import { MOCK } from '../assets/js/mock-data.js';
+import { EXPERT_CREATE_FIELDS, expertBody } from './expert-payload.mjs';
 
 const BASE = (process.env.API_BASE || 'http://127.0.0.1:3100').replace(/\/$/, '');
 const JSON_HEADERS = { 'content-type': 'application/json' };
@@ -199,13 +200,11 @@ async function seedSkills() {
 /* ============ 专家 ============ */
 const SKILL_ALIASES = { 'sk-smoke2': '冒烟验证' };
 
-async function seedExperts(skills, tools) {
+async function seedExperts(skills) {
   const existing = await listAll('/api/v1/experts');
   const skillByName = new Map(skills.map(function (s) { return [s.name, s]; }));
   const mockSkillName = new Map(MOCK.skills.map(function (s) { return [s.id, s.name]; }));
   mockSkillName.set('sk-smoke2', '冒烟验证');
-  const toolByName = new Map(tools.map(function (t) { return [t.name, t]; }));
-  const mockToolName = new Map(MOCK.tools.map(function (t) { return [t.id, t.name]; }));
   const out = [];
   for (const expert of MOCK.experts) {
     const found = byName(existing, expert.name);
@@ -216,28 +215,19 @@ async function seedExperts(skills, tools) {
       if (!skill) throw new Error('专家 ' + expert.name + ' 引用的 Skill 不存在: ' + id);
       return skill.id;
     });
-    const toolIds = expert.tools.map(function (id) {
-      const tool = toolByName.get(mockToolName.get(id));
-      if (!tool) throw new Error('专家 ' + expert.name + ' 引用的工具不存在: ' + id);
-      return tool.id;
-    });
-    const dto = await call('POST', '/api/v1/experts', {
+    // 只提交白名单字段：工具装配与参考知识已随迁移 0016 下线，后端对未知字段返回 400。
+    const dto = await call('POST', '/api/v1/experts', expertBody({
       name: expert.name,
       color: expert.color,
       role: expert.role,
       enabled: expert.enabled,
       persona: expert.persona,
       duty: expert.duty,
-      skillOrder: expert.skillOrder,
-      verifyOrder: expert.verifyOrder,
-      notes: expert.notes,
-      refs: (expert.refs || []).map(function (r) { return { label: r.label, refType: r.type, path: null }; }),
-      skillIds: skillIds,
-      toolIds: toolIds
-    });
+      skillIds: skillIds
+    }, EXPERT_CREATE_FIELDS));
     out.push(dto);
   }
-  report('专家', out.map(function (e) { return e.name + ' (skill ' + e.skillCount + ' / tool ' + e.toolCount + ')'; }));
+  report('专家', out.map(function (e) { return e.name + ' (skill ' + e.skillCount + ')'; }));
   return out;
 }
 
@@ -350,9 +340,9 @@ async function main() {
   if (!health || health.status !== 'ok') throw new Error('后端健康检查异常: ' + JSON.stringify(health));
 
   const harnesses = await seedHarnesses();
-  const tools = await seedTools(harnesses);
+  await seedTools(harnesses);
   const skills = await seedSkills();
-  const experts = await seedExperts(skills, tools);
+  const experts = await seedExperts(skills);
   await seedWorkflows(experts);
 
   const counts = {};

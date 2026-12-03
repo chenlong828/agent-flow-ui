@@ -21,7 +21,7 @@ updated: 2026-11-22
 - 业务价值：为工作流设计者提供可复用的智能体角色（人格与 Markdown 职责 + 有序 Skill 组合）；没有它，工作流节点无法指定执行者，「评审/审视视角」也没有承载实体。
 - 负责 / 不负责：负责专家卡片列表（名称/角色搜索 + 启用状态筛选 + 按工作流筛选、`refCount` 展示）、新建专家弹窗、两区详情（① 角色描述 = Markdown 职责 + 性格；② Skill 组合）、Skill 装配、Skill 行打开共享 Skill 面板（查看/编辑/回填摘要）、启用/停用、删除；不负责 Skill 的定义（`CMP-skills`）、工作流节点上的专家绑定与评审要点（`CMP-workflow-editor`）、工具清单/参考知识/主要工作内容（后端已停用，UI 不再展示），也不负责 Markdown 编辑器的实现（统一走 `shared/markdown-editor.js`）。
 - 内部逻辑：流程筛选先读 URL 的 `workflowId`（可重复），再经 `CMP-workflow-data.list` 取流程名；勾选弹窗允许空选（= 全部），应用后按 `workflowId`（可重复）重新请求专家列表，结果以服务端为准，页面不二次过滤；筛选写回 URL `?workflowId=`；卡片 `+N` 与「Skill ×N」均用 `skillCount`；详情弹窗固定 80vw × 90vh（`DF.modal.open({width:'80vw',height:'90vh'})`，页头页脚固定、两区内容在主体内滚动，查看/编辑同尺寸）；两区结构固定，`duty` 为 Markdown：查看态经 `shared/markdown.js` 渲染，编辑态经 `shared/markdown-editor.js` 挂载（重绘/关闭必须销毁实例）；装配顺序取详情 `skills[].id`；聚合 PATCH 只提交新结构；引用只读 `refCount`；启停/删除带 revision。
-- 数据所有权：页面状态直接保存 B1 `ExpertListItem` / `ExpertDetail` DTO；列表 `GET /experts`（只含前 3 个 Skill 预览与 `skillCount/toolCount/refCount`）、详情 `GET /experts/{id}`（完整 Skill 摘要与 Markdown `duty`）、创建 `POST`、聚合更新 `PATCH`（只写 `name/color/role/persona/duty/skillIds`；`tools/refs/toolIds/skillOrder/verifyOrder/notes` 过渡期不再提交）、启停 `PATCH /enabled`、删除 `DELETE` 均经 `window.API`；流程筛选的候选流程只经 `CMP-workflow-data.list({limit:200})` 读 `id/name`，页面不直接请求 `/api/v1/workflows*`。不读 `MOCK`，不建第二套视图模型；抽屉编辑草稿由详情 DTO 派生，取消即丢弃。
+- 数据所有权：页面状态直接保存 B1 `ExpertListItem` / `ExpertDetail` DTO；列表 `GET /experts`（只含前 3 个 Skill 预览与 `skillCount/refCount`）、详情 `GET /experts/{id}`（完整 Skill 摘要与 Markdown `duty`）、创建 `POST`、聚合更新 `PATCH`（只写 `name/color/role/persona/duty/skillIds`；`tools/refs/toolIds/skillOrder/verifyOrder/notes` 已随迁移 0016 下线，提交会被 400 拒绝，写入体由 `tools/expert-payload.mjs` 统一裁剪）、启停 `PATCH /enabled`、删除 `DELETE` 均经 `window.API`；流程筛选的候选流程只经 `CMP-workflow-data.list({limit:200})` 读 `id/name`，页面不直接请求 `/api/v1/workflows*`。不读 `MOCK`，不建第二套视图模型；抽屉编辑草稿由详情 DTO 派生，取消即丢弃。
 - 公开契约：页面入口 `pages/experts.html`；操作 `CMP-experts#list`、`#create`、`#edit`、`#toggle`、`#delete`、`#detail`、`#picker`、`#skill-open`、`#filter-workflow`；不变量 ①卡片 `+N` 与「Skill ×N」使用 `skillCount`，不用预览数组长度；②详情只有两区（① 角色描述 / ② Skill 组合），③④⑤ 不再渲染；职责 `duty` 按 Markdown 渲染与编辑，Skill 装配顺序取详情 `skills[].id`，Skill 摘要只读 `description`；③聚合保存 `PATCH /experts/{id}` 只提交 `name/color/role/persona/duty` 与有序 `skillIds`，不提交 `enabled/version`，也不提交已停用的 `tools/refs/toolIds/skillOrder/verifyOrder/notes`；④引用只显示 DTO `refCount`，B1 不提供引用方明细，不遍历 `MOCK.workflows`；⑤启停/删除带 revision，`If-Match` 由 API 层生成；⑥详情弹窗尺寸固定为视口 80% 宽 × 90% 高，页头页脚不得出视口，内容只在主体内滚动；⑦Skill 行（`data-sopen`）在查看态与编辑态都可点开 `CMP-skills` 的共享面板，关闭后必须回到原专家弹层且专家草稿不丢，Skill 保存后只回填该 Skill 的摘要字段；⑧流程筛选只在有选择时按同名参数发送 `workflowId`（多选取并集、不传即全部），流程列表失败只禁用筛选入口、不影响专家列表，空结果与搜索无结果文案区分，筛选条件写回 URL 且可清除。
 - 依赖：`DF`（`renderShell`、`modal`、`toast`、`tag/chip/empty/field/icon/esc`）/ `window.API` / `SKPM`（`skill-panel-modal.js` 的 Skill 弹层宿主，仅 `#skill-open` 使用）/ `CMP-workflow-data`（`createWorkflowData().list`，仅流程筛选取流程名）/ `shared/markdown-editor.js`（职责编辑，经动态 import vendor）/ `shared/markdown.js`（职责查看只读渲染）；不依赖 `MOCK` 或其他页面组件。
 - 冷热属性：冷（管理面同步请求，无 SLA）。
@@ -31,7 +31,7 @@ updated: 2026-11-22
 - 预算：`experts.js` 约 35 KB + 本规格约 7 KB；上限 120k token，远低于上限。
 - 单独运行：`npm start` → `/pages/experts.html`。
 - 删除测试：删除后无法注册与编辑智能体角色，工作流节点失去执行者来源，复杂度会集中到编辑器与实例页，故保留为独立组件。
-- 已知偏差：后端过渡期仍返回 `skillOrder/verifyOrder/notes`（恒 `""`）与 `tools/refs`（恒 `[]`），页面已不展示也不提交，待后端清理残留列与端点；B1 没有工作流引用方接口，页面只显示 `refCount`；列表 Skill 预览最多 3 个，完整装配需打开详情；详情每次打开都重新 `GET`，不缓存旧装配；Skill 摘要字段为 `description`（契约 v2），不再读 `summary`。M1 SCN-0006 使用 `tools/fake-b1.js` 内存传输，真实读写由 `verify-b1-pages.js` / `verify-b1-writes.js` 覆盖。
+- 已知偏差：B1 迁移 0016 已下线 `skillOrder/verifyOrder/notes/refs/toolIds/tools` 与 `/experts/{id}/tools`，写接口对白名单外字段返回 400，写入体由 `tools/expert-payload.mjs` 统一裁剪；B1 没有工作流引用方接口，页面只显示 `refCount`；列表 Skill 预览最多 3 个，完整装配需打开详情；详情每次打开都重新 `GET`，不缓存旧装配；Skill 摘要字段为 `description`（契约 v2），不再读 `summary`。M1 SCN-0006 使用 `tools/fake-b1.js` 内存传输，真实读写由 `verify-b1-pages.js` / `verify-b1-writes.js` 覆盖。
 
 ## 1 页面定位
 
@@ -69,15 +69,14 @@ updated: 2026-11-22
 | 卡片 | 状态开关 | switch | 停用需确认 |
 | 卡片 | 详情 | 链接/按钮 | 打开详情抽屉 |
 
-## 4 详情抽屉（五区，编辑态表单化）
+## 4 详情抽屉（两区，编辑态表单化）
 
 | 区块 | 内容 | 交互 |
 |---|---|---|
-| ① 角色描述 | 职责范围、性格描述、关注视角 | 编辑态可改 |
+| ① 角色描述 | 职责范围（Markdown）、性格描述、关注视角 | 编辑态可改 |
 | ② Skill 组合 | 有序列表：Skill 名 + 类别 + `description`；从 Skill 库多选、移除、上下移 | 保存为 `skillIds` 顺序 |
-| ③ 工具清单 | 工具名 + 类型 + 状态；从工具库多选、移除 | 保存为 `toolIds` |
-| ④ 主要工作内容 | `duty/skillOrder/verifyOrder/notes` | 折叠/编辑 |
-| ⑤ 参考知识 | `refs[{label,refType,path}]` | 增删行 |
+
+原「③ 工具清单」「④ 主要工作内容」「⑤ 参考知识」三区随迁移 0016 下线，不再渲染。
 
 ## 5 新建专家弹窗
 
@@ -92,4 +91,4 @@ updated: 2026-11-22
 
 ## 7 B1 数据契约
 
-列表：`id,name,color,role,persona,enabled,skillCount,toolCount,refCount,skills[≤3]{id,name,description,...}`；详情另含 `duty,skillOrder,verifyOrder,notes,refs[]{label,refType,path},skills[],tools[],createdAt`。创建必填 `name,color,role`；聚合更新用 `skillIds/toolIds`，不提交 `enabled/version`；启停/删除必须带 `If-Match`（由 `window.API` 生成）。
+列表：`id,name,color,role,persona,enabled,skillCount,refCount,skills[≤3]{id,name},revision,updatedAt`；详情另含 `duty,skills[]{id,name,categoryCode,categoryLabel,description},createdAt`。创建必填 `name,color,role`；聚合更新用 `skillIds`，不提交 `enabled/version`；写接口只接受 `name/color/role/persona/duty/skillIds`（创建另接受 `enabled`），其余字段返回 400；启停/删除必须带 `If-Match`（由 `window.API` 生成）。

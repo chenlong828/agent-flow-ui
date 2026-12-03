@@ -25,7 +25,7 @@ updated: 2026-11-22
 
 ## 不可变引用
 
-- B1 `ExpertListItem/ExpertDetail` 的 `id/name/color/role/persona/enabled/skillCount/toolCount/refCount/skills/tools/duty/skillOrder/verifyOrder/notes/refs/revision` 字段契约。
+- B1 `ExpertListItem/ExpertDetail` 的 `id/name/color/role/persona/enabled/skillCount/refCount/skills/duty/revision/updatedAt/createdAt` 字段契约；列表 `skills` 只含 `{id,name}` 预览，详情含 `categoryCode/categoryLabel/description`。`toolCount/tools/skillOrder/verifyOrder/notes/refs` 已随迁移 0016 下线。
 - 列表 Skill 预览最多 3 个；详情 `skills/tools` 为完整摘要，Skill 摘要字段为 `description`（契约 v2，不再有 `summary`），`skillIds/toolIds` 只能从 `[].id` 派生。
 - `DF.modal`、`DF.toast` 与两区详情结构；职责范围的 Markdown 编辑只经 `shared/markdown-editor.js`，查看态只经 `shared/markdown.js`。
 
