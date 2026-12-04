@@ -70,7 +70,7 @@ updated: 2026-11-19
 |---|---|---|---|
 | 工作流 | 下拉（B3 全部工作流） | 是 | 选项带 `r<revision> · <nodeCount> 节点`；启动时后端冻结图快照 |
 | 执行 Harness | 下拉（`/harnesses`） | 是 | 只列 `enabled && clientId`；未绑定/停用的选项置灰并注明原因；无可用项时提交按钮禁用 |
-| 工作区路径 | 单行文本 + 历史下拉（绝对路径） | 是 | 默认值 `~/hundsun/af-workspace-demo`（可改）；右侧下拉按当前 Harness 的 `clientId` 列出最近 10 条，点选填入、小叉删除单条；前端校验以 `/` 开头；同 `clientId` + 路径已有实例时后端复用 |
+| 工作区路径 | 单行文本 + 历史下拉（绝对路径） | 是 | 默认空，占位提示 `/abs/path/on/client`，由用户填写或从历史下拉选择；右侧下拉按当前 Harness 的 `clientId` 列出最近 10 条，点选填入、小叉删除单条；前端校验以 `/` 开头；同 `clientId` + 路径已有实例时后端复用 |
 | 启动意图 | Milkdown 所见即所得编辑器 | 是 | 保存时取 `getMarkdown()` 作为 `intentMarkdown`，由 start 节点写入 task-space |
 | autoConfirm | 复选框 | 否 | 提交到 `autoConfirm`；`true` 时 confirm 节点自动通过 |
 | 初始资料（图片） | 粘贴/拖放/选择 + 64px 缩略图附件栏 | 否 | 只接受 PNG/JPEG/WebP/GIF；单张 ≤8 MiB、最多 8 张、合计 ≤20 MiB。**提交前只存在浏览器内存，不发任何请求**；点「发起运行」后才上传（并发 3）并随 `inputs` 绑定；删除暂存只改本地；上传/启动失败回滚已上传项并可重试 |

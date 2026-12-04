@@ -474,7 +474,7 @@ async function scn0004T7(browser) {
 
     await ctx.page.locator('#in-launch').click();
     await ctx.page.locator('#stub-intent').waitFor({ timeout: 5000 });
-    assert.equal(await ctx.page.locator('#rn-path').inputValue(), '~/hundsun/af-workspace-demo');
+    assert.equal(await ctx.page.locator('#rn-path').inputValue(), '');
 
     await ctx.page.locator('#rn-path-toggle').click();
     await ctx.page.locator('.ws-path-item').first().waitFor({ timeout: 3000 });
@@ -534,7 +534,7 @@ async function scn0004T8(browser) {
     await ctx.page.locator('#rn-path-toggle').click();
     assert.equal(await ctx.page.locator('.ws-path-item').count(), 0);
     assert.match(await ctx.page.locator('.ws-path-pop').textContent(), /该执行节点暂无历史路径/);
-    assert.equal(await ctx.page.locator('#rn-path').inputValue(), '~/hundsun/af-workspace-demo');
+    assert.equal(await ctx.page.locator('#rn-path').inputValue(), '');
     await closeModal(ctx.page);
     await ctx.page.waitForTimeout(120);
 

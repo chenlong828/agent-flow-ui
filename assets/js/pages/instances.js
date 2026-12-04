@@ -34,7 +34,7 @@ const TAB_STATE = {
   已结束: ['done']
 };
 
-const DEFAULT_WORKSPACE_PATH = '~/hundsun/af-workspace-demo';
+const DEFAULT_WORKSPACE_PATH = '';
 
 /* 工作区路径历史按执行节点（clientId）隔离，每节点最多 10 条。
  * 只存 UI 偏好，不参与运行业务数据；同一 clientId 的多个 Harness 共用一份历史。 */
@@ -408,7 +408,7 @@ function launchBodyHTML(wfList, harnesses, usable) {
       { required: true, hint: usable.length ? '只列出已绑定执行节点且启用的 Harness' : '没有可用的执行节点：请先在 Harness 详情登记 clientId 与凭据' }) +
     DF.field('工作区路径',
       '<div class="ws-path" id="rn-path-wrap">' +
-        '<input class="inp mono" id="rn-path" value="' + esc(DEFAULT_WORKSPACE_PATH) + '" placeholder="' + esc(DEFAULT_WORKSPACE_PATH) + '" autocomplete="off">' +
+        '<input class="inp mono" id="rn-path" value="' + esc(DEFAULT_WORKSPACE_PATH) + '" placeholder="/abs/path/on/client" autocomplete="off">' +
         '<button type="button" class="ws-path-toggle" id="rn-path-toggle" title="选择最近使用的工作区路径" aria-label="选择最近使用的工作区路径" aria-expanded="false">' + icon('down', 14) + '</button>' +
         '<div class="ws-path-pop" id="rn-path-pop" hidden></div>' +
       '</div>',
