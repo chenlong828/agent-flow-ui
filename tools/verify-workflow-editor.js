@@ -46,6 +46,19 @@ async function openEditor(base, browser, b3, id) {
   return openPage(browser, base, 'workflow-editor', 'id=' + encodeURIComponent(id || WF), { b3: b3, setup: fixtures, wait: 600 });
 }
 
+/** 打开专家选择弹层，按列表序号选中并确认，返回选中的专家 id。 */
+async function pickExpert(page, index) {
+  await page.locator('#if-expert-pick').click();
+  await page.waitForTimeout(300);
+  const row = page.locator('.xp-row').nth(index || 0);
+  const expertId = await row.getAttribute('data-xp-id');
+  await row.click();
+  await page.waitForTimeout(250);
+  await page.locator('#xp-ok').click();
+  await page.waitForTimeout(350);
+  return expertId;
+}
+
 async function connect(page, fromId, toId) {
   const from = await page.locator('.cv-node[data-node="' + fromId + '"] .port[data-side="right"]').boundingBox();
   const to = await page.locator('.cv-node[data-node="' + toId + '"] .port[data-side="left"]').boundingBox();
@@ -71,6 +84,7 @@ async function main() {
     await scenarioT8(server.base, browser);
     await scenarioT9(server.base, browser);
     await scenarioT10(server.base, browser);
+    await scenarioT11(server.base, browser);
   } finally {
     await browser.close();
     await server.close();
@@ -167,8 +181,7 @@ async function scenarioT2(base, browser) {
     await page.locator('.cv-node[data-node="n2"]').dblclick();
     await page.waitForTimeout(200);
     await page.locator('#if-name').fill('需求澄清');
-    const expertValue = await page.locator('#if-expert option').nth(1).getAttribute('value');
-    await page.locator('#if-expert').selectOption(expertValue);
+    const expertValue = await pickExpert(page);
     await page.locator('#if-stage').selectOption('s1');
     await page.locator('#we-inspector-close').click();
     await page.waitForTimeout(120);
@@ -255,8 +268,7 @@ async function scenarioT3(base, browser) {
     await page.locator('.cv-node[data-node="n1"]').dblclick();
     await page.waitForTimeout(120);
     await page.locator('#if-type').selectOption('start');
-    const expertValue = await page.locator('#if-expert option').first().getAttribute('value');
-    await page.locator('#if-expert').selectOption(expertValue);
+    await pickExpert(page);
     await page.waitForTimeout(250);
     assert.equal(await page.locator('#we-save').isDisabled(), false);
     assert.equal(await page.locator('.cv-node.has-error').count(), 0);
@@ -557,6 +569,111 @@ async function scenarioT10(base, browser) {
     assert.equal(seqFill, 'rgb(148, 163, 184)');
     const rbFill = await page.locator('marker#arw-rb path').evaluate(function (el) { return getComputedStyle(el).fill; });
     assert.equal(rbFill, 'rgb(124, 58, 237)');
+  });
+
+  assertNoPageErrors(ctx.errors);
+}
+
+async function scenarioT11(base, browser) {
+  console.log('SCN-0019-T11 专家绑定卡片与选择弹层');
+  fakeB3.reset();
+  const rec = recorder();
+  const ctx = await openEditor(base, browser, rec.b3);
+  const page = ctx.page;
+
+  await check('绑定卡片回显姓名与角色；confirm 节点不提供绑定入口', async function () {
+    await page.locator('.cv-node[data-node="n2"]').dblclick();
+    await page.waitForTimeout(250);
+    const card = page.locator('.modal-screen .xcard');
+    assert.equal(await card.count(), 1);
+    const text = await card.innerText();
+    assert.match(text, /需求分析专家/);
+    assert.match(text, /厘清客户真实需求/);
+    assert.equal(await card.locator('#if-expert-pick').innerText(), '更换');
+
+    await page.locator('#if-type').selectOption('confirm');
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('#if-expert-pick').count(), 0);
+    assert.match(await page.locator('.modal-screen').innerText(), /人工确认节点不绑定专家/);
+
+    await page.locator('#if-type').selectOption('agent');
+    await page.waitForTimeout(250);
+    assert.match(await page.locator('.modal-screen .xcard').innerText(), /未绑定专家/);
+  });
+
+  await check('选择弹层：搜索过滤、无结果文案与 ↑↓/Enter 绑定', async function () {
+    await page.locator('#if-expert-pick').click();
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('.modal-screen').count(), 0, '选择弹层打开时属性弹层应已让位');
+    assert.equal(await page.locator('.xp-row').count(), 8);
+
+    await page.locator('#xp-q').fill('评审');
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('.xp-row').count(), 1);
+    assert.match(await page.locator('.xp-row').innerText(), /评审专家/);
+
+    await page.locator('#xp-q').fill('不存在的角色');
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('.xp-row').count(), 0);
+    assert.match(await page.locator('#xp-list').innerText(), /没有匹配/);
+
+    await page.locator('#xp-q').fill('');
+    await page.waitForTimeout(150);
+    await page.locator('#xp-q').press('ArrowDown');
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('.xp-row.on').count(), 1);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(350);
+    const card = page.locator('.modal-screen .xcard');
+    assert.equal(await card.count(), 1);
+    assert.match(await card.innerText(), /需求分析专家/);
+    assert.match(await card.innerText(), /厘清客户真实需求/);
+  });
+
+  await check('详情区渲染职责与技能组合；Esc 取消不改绑定', async function () {
+    await page.locator('#if-expert-pick').click();
+    await page.waitForTimeout(300);
+    await page.locator('#xp-q').fill('评审');
+    await page.waitForTimeout(150);
+    // 已选中的当前专家被搜索过滤后必须清空，避免确认绑定到看不见的行
+    assert.equal(await page.locator('#xp-ok').isDisabled(), true);
+    await page.locator('.xp-row').click();
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('#xp-ok').isDisabled(), false);
+    const detail = page.locator('#xp-detail');
+    assert.match(await detail.innerText(), /职责/);
+    assert.match(await detail.innerText(), /输出通过\/回退指令/);
+    assert.match(await detail.innerText(), /技能组合（2）/);
+    assert.match(await detail.innerText(), /否决视角/);
+
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(350);
+    const card = page.locator('.modal-screen .xcard');
+    assert.equal(await card.count(), 1);
+    assert.match(await card.innerText(), /需求分析专家/);
+  });
+
+  await check('详情请求失败显示错误并可重试，仍能完成绑定', async function () {
+    await page.route('**/api/v1/experts/*', async function (route) {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 'downstream_error', message: '上游不可用' } })
+      });
+    });
+    await page.locator('#if-expert-pick').click();
+    await page.waitForTimeout(300);
+    await page.locator('.xp-row').nth(1).click();
+    await page.waitForTimeout(400);
+    assert.match(await page.locator('#xp-detail').innerText(), /专家详情加载失败/);
+
+    await page.unroute('**/api/v1/experts/*');
+    await page.locator('#xp-retry').click();
+    await page.waitForTimeout(400);
+    assert.match(await page.locator('#xp-detail').innerText(), /职责/);
+    await page.locator('#xp-ok').click();
+    await page.waitForTimeout(350);
+    assert.match(await page.locator('.modal-screen .xcard').innerText(), /方案设计专家/);
   });
 
   assertNoPageErrors(ctx.errors);

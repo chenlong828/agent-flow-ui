@@ -26,7 +26,7 @@ updated: 2026-11-19
 |---|---|---|---|
 | `CMP-ui-shell` | 13 页公共外壳 | `assets/js/ui.js` | 顶栏、左侧导航、面包屑/页头、用户区、待确认角标、字号缩放、`DF.*` 原语 |
 | `CMP-workflow-list` | `pages/workflow-list.html` | `workflow-list.js` | B3 工作流列表、筛选、统计、新建向导/复制/改名/删除/导入导出；无运行入口 |
-| `CMP-workflow-editor` | `pages/workflow-editor.html?id=` | `workflow-editor.js` + `workflow/views/*` | 画布阶段/节点/边编辑、双击 90% 属性弹层、本地校验、手动保存、DSL 预览与导出；无发布/版本/运行 |
+| `CMP-workflow-editor` | `pages/workflow-editor.html?id=` | `workflow-editor.js` + `workflow/views/*` + `workflow/expert-picker.js` | 画布阶段/节点/边编辑、双击 90% 属性弹层、专家卡片与选择弹层、本地校验、手动保存、DSL 预览与导出；无发布/版本/运行 |
 | `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图）、节点多轮历史弹层、文件/执行会话 Tab、页头任务文件、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、历史运行快照展示（RunDetail.graph/workflowName/expertName）、按轮会话日志下载；后端未提供的控制入口置灰 |
 | `CMP-run-files` | `instance-detail.html` 节点弹层/页头任务文件 | `run/views/files.js` | 运行任务文件只读浏览：根切换、面包屑、目录懒加载、Markdown/文本/二进制/截断预览 |
 | `CMP-run-session` | `instance-detail.html` 节点弹层执行会话 | `run/views/session.js` | 执行会话只读：详情、历史事件、`EventSource` 实时追加、raw 下载；无 sessionId |
@@ -54,7 +54,7 @@ updated: 2026-11-19
 | Markdown 编辑器适配 | `assets/js/shared/markdown-editor.js` | `mountMarkdown/destroyMarkdown` | Milkdown 7.7.0（`DEP-0001`）唯一入口；Skill 正文与运行意图共用；不泄漏第三方类型 |
 | Markdown 显示渲染 | `assets/js/shared/markdown.js` | `renderMarkdown/renderInline` | 只读渲染模型输出（运行节点消息）；先转义后出标签，链接只放行 http(s)/mailto/站内路径 |
 | 工作流领域模型/校验 | `assets/js/workflow/model.js`、`validate.js` | 图映射、ID、DSL、B3 规则镜像 | 无 DOM/network；供数据服务与编辑器复用 |
-| 工作流视图 | `assets/js/workflow/views/{canvas,inspector,dsl}.js` | 画布/属性/DSL 纯视图 | 编辑器按领域与视图拆分；交互编排留在页面 |
+| 工作流视图 | `assets/js/workflow/views/{canvas,inspector,dsl}.js`、`workflow/expert-picker.js` | 画布/属性/DSL 纯视图；专家卡片与选择弹层 | 编辑器按领域与视图拆分；交互编排留在页面；picker 不发请求，详情由页面注入 `loadDetail` |
 | 画布几何 | `assets/js/shared/canvas-geometry.js` | `NODE_W/NODE_H/NODE_SIDES`、`canvasSize/portPos/autoSides/edgeSides/edgePath/edgeMarkers/rollbackLabelPos/viewportTransform` | 编辑器与运行轨迹共用的纯几何；无 DOM/网络/状态；`workflow/model` 的 `NODE_SIDES` 从这里转出 |
 | 同源 HTTP 传输 | `assets/js/shared/http.js` | `request/requestText/ApiError` | B3 工作流复用；B1 仍走 `api.js` 的 ETag/文档缓存 |
 | 验证工具 | `tools/check-docs.js`、`tools/smoke-test.js`、`tools/verify-user-menu.js`、`tools/gen-scenario-index.js` | npm scripts | 不参与页面运行 |
@@ -176,7 +176,7 @@ updated: 2026-11-19
 |---|---|---|---|---|
 | `CMP-ui-shell` | ✓ | ✓ | `SCN-0001` verified（45/45） | 待验收（R9） |
 | `CMP-workflow-list` | ✓ | ✓ | `SCN-0018` verified（15/15） | — |
-| `CMP-workflow-editor` | ✓ | ✓ | `SCN-0019` verified（24/24） | — |
+| `CMP-workflow-editor` | ✓ | ✓ | `SCN-0019` verified（28/28） | — |
 | `CMP-workflow-data` | ✓ | — | `SCN-0018/0019` 页面路径 + 26 条纯逻辑 | — |
 | `CMP-run-data` | ✓ | — | `SCN-0004` 页面路径 | — |
 | `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（16/16）+ `SCN-0022` verified（8/8） | — |

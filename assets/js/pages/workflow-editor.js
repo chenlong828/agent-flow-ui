@@ -20,6 +20,7 @@ import {
 import { edgeSvg, linkPreviewPath, nodeHtml, stageHtml } from '../workflow/views/canvas.js';
 import { NODE_W, autoSides, canvasSize, portPos, viewportTransform } from '../shared/canvas-geometry.js';
 import { edgeInspector, nodeInspector, stageInspector } from '../workflow/views/inspector.js';
+import { openExpertPicker } from '../workflow/expert-picker.js';
 import { dslHtml } from '../workflow/views/dsl.js';
 import {
   checkNewEdge,
@@ -140,15 +141,25 @@ async function init() {
     renderFatal();
     return;
   }
+  await loadExperts(false);
+  renderAll();
+}
+
+/**
+ * 拉取专家列表（属性弹层卡片与校验共用同一份 state.experts）。
+ * @param {boolean} notify 失败时是否弹 Toast——初次加载由面板与问题条提示，重试入口需要即时反馈
+ */
+async function loadExperts(notify) {
+  state.expertError = '';
   try {
     const page = await API.list('expert', { limit: 200, offset: 0 });
     state.experts = (page.items || []).slice();
   } catch {
     state.expertError = '专家列表加载失败，绑定存在性将由服务端校验';
     state.experts = [];
+    if (notify) toast(state.expertError, 'warn');
   }
   refreshValidation();
-  renderAll();
 }
 
 function renderLoading() {
@@ -703,7 +714,7 @@ function inspectorView() {
   if (!node) return null;
   return {
     title: (NODE_META[node.type] || {}).label + '属性 · ' + node.name,
-    html: nodeInspector(node, state.graph, state.experts)
+    html: nodeInspector(node, state.graph, state.experts, state.expertError)
   };
 }
 
@@ -721,6 +732,24 @@ function closeInspector() {
   const handle = inspector.handle;
   inspector = null;
   handle.close();
+}
+
+/**
+ * 打开专家选择弹层。DF.modal 单实例，选择弹层会顶掉属性弹层；
+ * 图状态都在 state.graph 里，选中写回后重建属性弹层即可，编辑不丢。
+ */
+function pickExpert(node) {
+  openExpertPicker({
+    experts: state.experts,
+    currentId: node.expertId || null,
+    loadDetail: function (expertId) { return API.get('expert', expertId); }
+  }).then(function (pickedId) {
+    if (pickedId && pickedId !== node.expertId) {
+      node.expertId = pickedId;
+      markDirty();
+    }
+    openInspector();
+  });
 }
 
 function fillInspector(view) {
@@ -777,7 +806,8 @@ function bindInspector() {
     const name = document.getElementById('if-name');
     const type = document.getElementById('if-type');
     const stageSel = document.getElementById('if-stage');
-    const expert = document.getElementById('if-expert');
+    const pick = document.getElementById('if-expert-pick');
+    const retry = document.getElementById('if-expert-retry');
     name.oninput = function () { node.name = name.value; state.dirty = true; refreshValidation(); renderHeader(); renderIssues(); refreshInspectorTitle(); paint(); };
     type.onchange = function () {
       node.type = type.value;
@@ -790,7 +820,11 @@ function bindInspector() {
       paint();
     };
     stageSel.onchange = function () { node.stageId = stageSel.value || null; state.dirty = true; refreshValidation(); renderHeader(); renderIssues(); paint(); };
-    if (expert && !expert.disabled) expert.onchange = function () { node.expertId = expert.value || null; state.dirty = true; refreshValidation(); renderHeader(); renderIssues(); paint(); };
+    if (pick) pick.onclick = function () { pickExpert(node); };
+    if (retry) retry.onclick = function () {
+      retry.disabled = true;
+      loadExperts(true).then(function () { renderInspector(); paint(); });
+    };
     document.getElementById('if-del').onclick = deleteSelected;
   } else if (stage) {
     const name = document.getElementById('if-sname');

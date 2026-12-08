@@ -1,21 +1,24 @@
 /** 工作流属性弹层纯视图：节点/阶段/连线表单 HTML。 */
 import { DF } from '../../ui.js';
 import { NODE_META, NODE_TYPES, nodeName } from '../model.js';
+import { expertCard } from '../expert-picker.js';
 
 const { esc, icon } = DF;
 
 function field(label, inner, hint) { return DF.field(label, inner, { hint: hint }); }
 function section(title, inner) { return '<div class="insp-sec"><div class="t">' + title + '</div>' + inner + '</div>'; }
 
-function expertOptions(current, allowEmpty, experts) {
-  const opts = (allowEmpty ? '<option value="">（未绑定）</option>' : '') + experts.map(function (e) {
-    return '<option value="' + esc(e.id) + '"' + (e.id === current ? ' selected' : '') + '>' + esc(e.name) +
-      (e.enabled === false ? '（已停用）' : '') + '</option>';
-  }).join('');
-  if (current && !experts.some(function (e) { return e.id === current; })) {
-    return '<option value="' + esc(current) + '" selected>' + esc(current) + '（未在当前列表）</option>' + opts;
-  }
-  return opts;
+/** 专家绑定区：confirm 不绑定；其余类型用卡片回显绑定结果，更换走选择弹层。 */
+function expertField(node, experts, expertError) {
+  if (node.type === 'confirm') return '<div class="xcard xcard-off">人工确认节点不绑定专家</div>';
+  const expert = node.expertId
+    ? experts.find(function (e) { return e.id === node.expertId; }) || null
+    : null;
+  return expertCard(expert, {
+    requires: true,
+    missingId: node.expertId && !expert ? node.expertId : '',
+    loadError: expertError || ''
+  });
 }
 
 function stageOptions(current, graph) {
@@ -24,7 +27,7 @@ function stageOptions(current, graph) {
   }).join('');
 }
 
-export function nodeInspector(node, graph, experts) {
+export function nodeInspector(node, graph, experts, expertError) {
   const requires = node.type !== 'confirm';
   return '<div class="card" style="padding:14px;margin-bottom:12px"><b>' + esc(node.name) + '</b> <span class="sub">' +
     esc((NODE_META[node.type] || {}).label) + '</span></div>' +
@@ -35,9 +38,8 @@ export function nodeInspector(node, graph, experts) {
       }).join('') + '</select>') +
       field('所属阶段', '<select class="inp" id="if-stage">' + stageOptions(node.stageId, graph) + '</select>')) +
     section('专家绑定',
-      field('绑定专家', '<select class="inp" id="if-expert"' + (requires ? '' : ' disabled') + '>' +
-        expertOptions(node.expertId, !requires, experts) + '</select>',
-      requires ? 'start/end/agent/split/review/fanout 必须绑定专家' : 'confirm 节点禁止绑定专家')) +
+      expertField(node, experts, expertError) +
+      (requires ? '<div class="xcard-hint">start/end/agent/split/review/fanout 必须绑定专家</div>' : '')) +
     '<button class="btn danger" id="if-del" style="width:100%">' + icon('trash', 14) + '删除节点</button>';
 }
 
