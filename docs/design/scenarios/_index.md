@@ -3,7 +3,7 @@ layer: design
 module: global
 status: current
 generated: true
-updated: 2026-11-22
+updated: 2026-12-08
 ---
 
 # 场景索引
@@ -12,9 +12,9 @@ updated: 2026-11-22
 
 ## 统计
 
-- 场景：24
-- 文档用例：132
-- Playwright runner：97
+- 场景：25
+- 文档用例：137
+- Playwright runner：102
 - 其他执行层：35（引擎 / BFF / 真实 B1）
 
 ## 清单
@@ -45,3 +45,4 @@ updated: 2026-11-22
 | SCN-0024 | SCN-0024 发起运行的图片初始资料（提交时上传） | operations / instances | verified | `design/scenarios/operations/instances/start-run-with-images/scenario.md` |
 | SCN-0025 | SCN-0025 从专家弹层查看与编辑 Skill | assets / expert-registry | verified | `design/scenarios/assets/expert-registry/open-skill-panel/scenario.md` |
 | SCN-0026 | SCN-0026 专家列表按工作流筛选 | assets / expert-registry | verified | `design/scenarios/assets/expert-registry/workflow-filter/scenario.md` |
+| SCN-0027 | SCN-0027 专家管理按工作流整体导入/导出 | assets / expert-registry | verified | `design/scenarios/assets/expert-registry/bundle-transfer/scenario.md` |

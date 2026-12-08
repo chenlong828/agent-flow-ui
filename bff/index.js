@@ -14,6 +14,9 @@ import { Readable } from 'node:stream';
 const DEFAULT_API_BASE = 'http://127.0.0.1:3100';
 const DEFAULT_TIMEOUT_MS = 10000;
 const DEFAULT_MAX_BODY = 25 * 1024 * 1024;
+/* API-60 整体包导入：文件上限 512 MiB，请求体再给 multipart 头留 1 MiB 余量；只放宽这一条路径。 */
+const IMPORT_BUNDLE_MAX_BODY = 513 * 1024 * 1024;
+const IMPORT_BUNDLE_PATH = '/api/v1/workflows/import-bundle';
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const REQUEST_HEADERS = ['accept', 'content-type', 'if-match', 'if-none-match', 'x-actor', 'x-request-id', 'last-event-id'];
 const RESPONSE_HEADERS = ['content-type', 'location', 'x-request-id', 'cache-control', 'etag', 'content-disposition', 'x-content-type-options'];
@@ -55,7 +58,7 @@ function createBff(options = {}) {
 
     let body;
     try {
-      body = await readBody(req, maxBody);
+      body = await readBody(req, bodyLimit(pathname, maxBody));
     } catch (error) {
       return sendBodyError(res, requestId, error);
     }
@@ -200,6 +203,10 @@ function upstreamFailure(res, controller, ctx) {
   log(ctx.quiet, ctx.method, ctx.pathname, timeout ? 504 : 502, Date.now() - ctx.startedAt, ctx.requestId);
 }
 
+function bodyLimit(pathname, maxBody) {
+  return pathname === IMPORT_BUNDLE_PATH ? IMPORT_BUNDLE_MAX_BODY : maxBody;
+}
+
 function isAllowedPath(pathname) {
   return pathname === '/healthz' || pathname.startsWith('/api/v1/');
 }
@@ -268,4 +275,4 @@ function log(quiet, method, pathname, status, elapsedMs, requestId) {
   console.log(`[bff] ${method} ${pathname} ${status} ${elapsedMs}ms ${requestId}`);
 }
 
-export { createBff, DEFAULT_API_BASE, DEFAULT_TIMEOUT_MS, DEFAULT_MAX_BODY };
+export { createBff, DEFAULT_API_BASE, DEFAULT_TIMEOUT_MS, DEFAULT_MAX_BODY, IMPORT_BUNDLE_MAX_BODY };

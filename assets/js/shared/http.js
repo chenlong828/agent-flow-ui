@@ -97,3 +97,14 @@ export async function requestText(opts) {
   if (!res.ok) throw errorFrom(res.status, parse(text));
   return { text: text, headers: res.headers };
 }
+
+/** 发请求并返回二进制 + 响应头；用于整包 zip 等非文本响应，失败仍按错误体归一。 */
+export async function requestBlob(opts) {
+  const res = await send(opts);
+  if (!res.ok) throw errorFrom(res.status, parse(await res.text()));
+  return {
+    blob: await res.blob(),
+    headers: res.headers,
+    contentType: res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-type') : ''
+  };
+}

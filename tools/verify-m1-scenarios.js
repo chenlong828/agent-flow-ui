@@ -1926,6 +1926,134 @@ async function scn0026T5(browser) {
   } finally { await ctx.page.close(); }
 }
 
+/* ----------------------------- SCN-0027 ----------------------------- */
+const BUNDLE_WF = 'w1';
+
+/** 在专家页选择文件并等导入结果/失败弹窗出现。 */
+async function pickBundleFile(page, file) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#ex-import').click();
+  const fc = await chooser;
+  await fc.setFiles(file);
+}
+
+async function scn0027T1(browser) {
+  const ctx = await open(browser, 'experts', '', { wait: 700 });
+  try {
+    let bundlePath = '';
+    ctx.page.on('request', (req) => {
+      if (/\/bundle(?:\?|$)/.test(req.url())) bundlePath = new URL(req.url()).pathname;
+    });
+    assert.equal(await ctx.page.locator('#ex-export').isDisabled(), false, '流程列表就绪后导出按钮可用');
+    const downloadPromise = ctx.page.waitForEvent('download', { timeout: 5000 });
+    await ctx.page.locator('#ex-export').click();
+    await ctx.page.waitForTimeout(120);
+    assert.match(await ctx.page.locator('.modal .d-head').textContent(), /导出整体包/);
+    await ctx.page.locator('#ex-export-wf').selectOption(BUNDLE_WF);
+    await ctx.page.locator('.modal .d-foot .btn.primary').click();
+    const download = await downloadPromise;
+    assert.equal(bundlePath, '/api/v1/workflows/' + BUNDLE_WF + '/bundle', '导出请求命中整体包端点');
+    assert.equal(download.suggestedFilename(), 'workflow-w1.zip', '文件名取 Content-Disposition');
+    assert.equal(await ctx.page.locator('.modal').count(), 0, '导出成功后关闭弹窗');
+    noErrors(ctx);
+  } finally { await ctx.page.close(); }
+}
+
+async function scn0027T2(browser) {
+  const ctx = await open(browser, 'experts', '', { wait: 700 });
+  try {
+    let upload = null;
+    ctx.page.on('request', (req) => {
+      if (/\/workflows\/import-bundle$/.test(new URL(req.url()).pathname)) upload = req;
+    });
+    const before = await ctx.page.locator('#ex-grid .item-card').count();
+    await pickBundleFile(ctx.page, { name: 'bundle.zip', mimeType: 'application/zip', buffer: Buffer.from('PK\u0003\u0004bundle') });
+    await ctx.page.locator('#ex-import-result').waitFor({ state: 'visible', timeout: 5000 });
+    assert.match(await ctx.page.locator('.modal .d-head').textContent(), /导入结果/);
+    const resultText = await ctx.page.locator('#ex-import-result').textContent();
+    assert.match(resultText, /导入流程 1/, '展示新工作流名');
+    assert.match(resultText, /新建专家\s*2 位/, '展示新建专家数');
+    assert.match(resultText, /新建 Skill\s*1 个/, '展示新建 Skill 数');
+    assert.ok(upload, '导入请求已发出');
+    assert.match(upload.headers()['content-type'] || '', /^multipart\/form-data; boundary=/, '使用浏览器生成的 multipart boundary');
+    await ctx.page.waitForTimeout(400);
+    const titles = await ctx.page.locator('#ex-grid .item-card .ic-title').allTextContents();
+    assert.equal(titles.length, before + 2, '导入成功后专家列表刷新');
+    assert.ok(titles.includes('导入专家甲'), '新专家出现在列表');
+    noErrors(ctx);
+  } finally { await ctx.page.close(); }
+}
+
+async function scn0027T3(browser) {
+  const warning = 'Skill 重命名为 需求拆解 (2)（requirement-breakdown-2）';
+  const ctx = await open(browser, 'experts', '', {
+    wait: 700,
+    setup: function () {
+      fakeB1.planNextBundleImport({
+        workflowName: '迁移后的评审流程',
+        experts: ['导入专家丙'],
+        skills: ['需求拆解'],
+        warnings: [{ code: 'renamed', path: 'skills[0]', message: warning }]
+      });
+    }
+  });
+  try {
+    await pickBundleFile(ctx.page, { name: 'bundle.zip', mimeType: 'application/zip', buffer: Buffer.from('PK\u0003\u0004bundle') });
+    await ctx.page.locator('#ex-import-result').waitFor({ state: 'visible', timeout: 5000 });
+    const resultText = await ctx.page.locator('#ex-import-result').textContent();
+    assert.match(resultText, /迁移后的评审流程/);
+    assert.match(resultText, /已有同名资产，已自动重命名/);
+    assert.match(resultText, /需求拆解 \(2\)/, '逐条展示重命名警告');
+    const href = await ctx.page.locator('#ex-import-open').getAttribute('href');
+    assert.equal(href, 'workflow-editor.html?id=w-bundle-1', '打开工作流指向导入结果');
+    noErrors(ctx);
+  } finally { await ctx.page.close(); }
+}
+
+async function scn0027T4(browser) {
+  const ctx = await open(browser, 'experts', '', { wait: 700 });
+  try {
+    let requested = 0;
+    ctx.page.on('request', (req) => {
+      if (/\/workflows\/import-bundle$/.test(new URL(req.url()).pathname)) requested++;
+    });
+    await pickBundleFile(ctx.page, { name: 'not-a-bundle.txt', mimeType: 'text/plain', buffer: Buffer.from('nope') });
+    await ctx.page.waitForTimeout(400);
+    assert.equal(requested, 0, '非 zip 文件不发导入请求');
+    assert.equal(fakeB1.bundleImportCount(), 0, '服务端未收到导入');
+    assert.match(await ctx.page.locator('#toast-box').textContent(), /请选择 \.zip 格式的整体包/);
+    assert.equal(await ctx.page.locator('#ex-import-result').count(), 0, '不出现成功结果');
+    noErrors(ctx);
+  } finally { await ctx.page.close(); }
+}
+
+async function scn0027T5(browser) {
+  const ctx = await open(browser, 'experts', '', {
+    wait: 700,
+    setup: function () {
+      fakeB1.failNextBundleImport(400, 'validation_error', '字段 skills 不合法：分类不存在：coding', {
+        issues: [{ code: 'invalid_category', path: 'skills[0]', message: '分类不存在：coding' }]
+      }, true);
+    }
+  });
+  try {
+    const before = await ctx.page.locator('#ex-grid .item-card').count();
+    await pickBundleFile(ctx.page, { name: 'bad-bundle.zip', mimeType: 'application/zip', buffer: Buffer.from('PK\u0003\u0004bad') });
+    await ctx.page.locator('#ex-import-error').waitFor({ state: 'visible', timeout: 5000 });
+    assert.match(await ctx.page.locator('.modal .d-head').textContent(), /导入失败/);
+    const text = await ctx.page.locator('#ex-import-error').textContent();
+    assert.match(text, /字段 skills 不合法：分类不存在：coding/, '展示后端 message');
+    assert.match(text, /skills\[0\]：分类不存在：coding/, 'details.issues 逐条展示');
+    assert.equal(await ctx.page.locator('#ex-import-result').count(), 0, '失败不展示成功结果');
+    await ctx.page.waitForTimeout(400);
+    const titles = await ctx.page.locator('#ex-grid .item-card .ic-title').allTextContents();
+    assert.equal(titles.length, before + 1, '失败后仍刷新专家列表（失败不回滚）');
+    assert.ok(titles.includes('部分写入专家'), '已落库的部分资产可见');
+    assert.match(ctx.page.url(), /experts\.html/, '失败不跳转');
+    noErrors(ctx);
+  } finally { await ctx.page.close(); }
+}
+
 /* ----------------------------- SCN-0007 ----------------------------- */
 async function scn0007T1(browser) {
   const ctx = await open(browser, 'harnesses', '', { wait: 600 });
@@ -2592,6 +2720,13 @@ const SCENARIOS = [
     ['SCN-0026-T3', '正', '弹窗筛选、URL 同步与清除', scn0026T3],
     ['SCN-0026-T4', '反', '流程列表失败不影响专家列表', scn0026T4],
     ['SCN-0026-T5', '正', '空结果与清除', scn0026T5]
+  ]],
+  ['SCN-0027', '专家管理按工作流整体导入/导出', [
+    ['SCN-0027-T1', '正', '导出单工作流整体包并下载 zip', scn0027T1],
+    ['SCN-0027-T2', '正', '导入成功展示结果并刷新专家列表', scn0027T2],
+    ['SCN-0027-T3', '正', '重命名警告与打开工作流', scn0027T3],
+    ['SCN-0027-T4', '正', '非 zip 文件前端拦截', scn0027T4],
+    ['SCN-0027-T5', '反', '导入失败展示错误并刷新列表', scn0027T5]
   ]],
   ['SCN-0014', 'Skill 专门页面查看、编辑与下载', [
     ['SCN-0014-T1', '正', '查看态正文与文件清单', scn0014T1],

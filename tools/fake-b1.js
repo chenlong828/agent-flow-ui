@@ -1014,6 +1014,102 @@ for (const k of Object.keys(MOCK)) {
     return bound;
   }
 
+  /* ---------------- 工作流整体包（API-59 / API-60） ---------------- */
+  var bundleImportSeq = 0;
+  var bundleImportFailures = [];
+  var bundleImportPlan = null;
+  var bundleImportCount = 0;
+
+  function bundleExportResponse(id) {
+    var wf = find(MOCK.workflows, id);
+    if (!wf) return Promise.resolve(notFound());
+    return Promise.resolve({
+      status: 200,
+      body: Buffer.from('PK\u0003\u0004fake-bundle:' + id),
+      headers: {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': 'attachment; filename="workflow-' + id + '.zip"'
+      }
+    });
+  }
+
+  function createBundleAssets(expertNames, skillNames) {
+    var created = { experts: [], skills: [] };
+    expertNames.forEach(function (name) {
+      var expert = {
+        id: 'e-bundle-' + (++bundleImportSeq), name: name, color: '#2563eb',
+        role: '整体包导入的专家角色', persona: [], skills: [], skillCount: 0,
+        enabled: true, duty: '', refCount: 0
+      };
+      MOCK.experts.push(expert);
+      created.experts.push({ key: 'e' + created.experts.length, id: expert.id, name: expert.name });
+    });
+    skillNames.forEach(function (name) {
+      var skill = {
+        id: 'sk-bundle-' + (++bundleImportSeq), name: name, category: '编码',
+        description: '整体包导入的 Skill', version: 'v1.0', enabled: true,
+        updatedM: 0, usedBy: 0, tags: [], body: '', pitfalls: []
+      };
+      MOCK.skills.push(skill);
+      created.skills.push({ key: 's' + created.skills.length, id: skill.id, name: skill.name, slug: 'bundle-skill-' + bundleImportSeq });
+    });
+    return created;
+  }
+
+  function importBundleResponse(body) {
+    var failure = bundleImportFailures.shift();
+    if (failure) {
+      if (failure.partial) createBundleAssets(['部分写入专家'], []);
+      return Promise.resolve({
+        status: failure.status,
+        body: {
+          error: {
+            code: failure.code,
+            message: failure.message,
+            details: failure.details || {}
+          }
+        }
+      });
+    }
+    var file = body && typeof body.get === 'function' ? body.get('file') : null;
+    /* Playwright WebKit 的 route 拦截会剥掉 multipart 的文件字节（只留字段元数据），
+     * 这里只校验字段存在；真实字节与 zip 合法性由 B1 与 data.test.js 的传输断言覆盖。 */
+    if (!file) {
+      return Promise.resolve({
+        status: 400,
+        body: { error: { code: 'validation_error', message: '缺少 file 字段', details: {} } }
+      });
+    }
+    bundleImportCount++;
+    var plan = bundleImportPlan || {
+      experts: ['导入专家甲', '导入专家乙'],
+      skills: ['导入 Skill 甲'],
+      warnings: []
+    };
+    bundleImportPlan = null;
+    var created = createBundleAssets(plan.experts || [], plan.skills || []);
+    var wf = {
+      id: 'w-bundle-' + bundleImportCount, name: plan.workflowName || ('导入流程 ' + bundleImportCount),
+      type: '专项子流程', description: '工作流整体包导入', revision: 1,
+      graph: { stages: [], nodes: [], edges: [] }
+    };
+    MOCK.workflows.push(wf);
+    return Promise.resolve({
+      status: 201,
+      headers: { Location: '/api/v1/workflows/' + wf.id },
+      body: {
+        workflow: {
+          id: wf.id, name: wf.name, type: wf.type, description: wf.description,
+          nodeCount: 0, stageCount: 0, revision: 1,
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+          updatedBy: 'tester', graph: wf.graph
+        },
+        created: created,
+        warnings: plan.warnings || []
+      }
+    });
+  }
+
   /** 专家列表支持可重复 workflowId：只返回这些流程节点绑定过的专家。 */
   function workflowListResponse() {
     if (workflowListFailures.length) return Promise.resolve(workflowListFailures.shift());
@@ -1147,7 +1243,20 @@ for (const k of Object.keys(MOCK)) {
     },
     failNextWorkflowList: function (status, code) {
       workflowListFailures.push({ status: status || 500, body: { error: { code: code || 'internal_error', message: '流程列表不可用' } } });
-    }
+    },
+    planNextBundleImport: function (plan) {
+      bundleImportPlan = plan || null;
+    },
+    failNextBundleImport: function (status, code, message, details, partial) {
+      bundleImportFailures.push({
+        status: status || 400,
+        code: code || 'validation_error',
+        message: message || '整体包不合法',
+        details: details || {},
+        partial: Boolean(partial)
+      });
+    },
+    bundleImportCount: function () { return bundleImportCount; }
   };
 
   export function handle(method, path, body, headers) {
@@ -1177,6 +1286,8 @@ for (const k of Object.keys(MOCK)) {
     if (parts[0] === 'run-inputs') return Promise.resolve(runInputsResource(parts, method, body));
     if (parts[0] === 'runs') return runResource(parts, method, body, headers, query);
     if (parts[0] === 'workflows' && parts.length === 1 && method === 'GET') return workflowListResponse();
+    if (parts[0] === 'workflows' && parts[1] === 'import-bundle' && parts.length === 2 && method === 'POST') return importBundleResponse(body);
+    if (parts[0] === 'workflows' && parts.length === 3 && parts[2] === 'bundle' && method === 'GET') return bundleExportResponse(parts[1]);
     if (parts[0] === 'workflows' && parts[2] === 'runs' && method === 'POST') return startRun(parts[1], body);
     if (parts[0] === 'skills' && parts[2] === 'document' && method === 'GET') {
       var s = find(MOCK.skills, parts[1]);
@@ -1208,6 +1319,10 @@ export function resetFakeB1() {
   inputUploadFailures = [];
   startFailures = [];
   workflowListFailures = [];
+  bundleImportSeq = 0;
+  bundleImportFailures = [];
+  bundleImportPlan = null;
+  bundleImportCount = 0;
   drafts = Object.create(null);
   for (const k of Object.keys(SEED)) MOCK[k] = structuredClone(SEED[k]);
 }

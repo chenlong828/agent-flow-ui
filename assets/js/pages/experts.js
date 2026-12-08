@@ -24,6 +24,9 @@ import { renderMarkdown } from '../shared/markdown.js';
   var body = null;
   var listSeq = 0;
   var busy = {};
+  /* 工作流整体包（API-59/API-60）：一次一条工作流导出，导入一次一个 zip。 */
+  var BUNDLE_MAX_BYTES = 512 * 1024 * 1024;
+  var bundleBusy = false;
 
   /* 详情运行态：d.dto 为 ExpertDetail DTO；d.draft 仅为编辑草稿（由 DTO 派生） */
   var d = null;
@@ -153,15 +156,30 @@ import { renderMarkdown } from '../shared/markdown.js';
   function loadWorkflows() {
     state.wfLoading = true;
     state.wfError = '';
+    syncBundleButtons();
     apiCall(function () { return wfData.list({ limit: 200 }); }).then(function (page) {
       state.workflows = ((page && page.items) || []).map(function (w) { return { id: w.id, name: w.name }; });
       state.wfLoading = false;
       render();
+      syncBundleButtons();
     }, function () {
       state.wfLoading = false;
       state.wfError = '流程列表加载失败';
       render();
+      syncBundleButtons();
     });
+  }
+
+  /* 导出依赖流程列表：加载中/失败/为空时禁用，导入不受影响。 */
+  function syncBundleButtons() {
+    var btn = document.getElementById('ex-export');
+    if (!btn) return;
+    var disabled = state.wfLoading || !!state.wfError || !state.workflows.length;
+    btn.disabled = disabled;
+    btn.title = state.wfError ? '流程列表加载失败，暂时无法导出'
+      : state.wfLoading ? '正在加载流程列表…'
+      : !state.workflows.length ? '没有可导出的工作流'
+      : '选择一条工作流，导出其专家与 Skill 整体包';
   }
 
   function renderGrid() {
@@ -822,6 +840,180 @@ import { renderMarkdown } from '../shared/markdown.js';
     });
   }
 
+  /* ========== 工作流整体包：按工作流导出 / 导入专家与 Skill ========== */
+  function bundleErrorText(err) {
+    if (!err) return '操作失败';
+    if (err.status === 0) return '无法连接后端，请检查 BFF 服务';
+    if (err.status === 404) return '工作流不存在或已被删除，请刷新列表';
+    if (err.status === 409) return err.message || '名称冲突，请改名后重试';
+    if (err.status === 413) {
+      var d = err.details || {};
+      var limit = d.limit ? String(d.limit) : '';
+      var value = d.limitValue != null ? String(d.limitValue) : '';
+      return '整体包超过限额' + (limit ? '（' + limit + (value ? ' ' + value : '') + '）' : '');
+    }
+    if (err.status === 415) return '上传方式不支持，请通过浏览器文件选择上传 zip';
+    if (err.status === 503) return '服务暂不可用，请稍后重试';
+    if (err.status === 500) return err.message || '服务内部错误，可重试或联系维护者';
+    return err.message || ('操作失败（HTTP ' + err.status + '）');
+  }
+
+  function bundleIssuesHtml(err) {
+    var issues = (err && err.issues) || (err && err.details && err.details.issues) || [];
+    if (!issues.length) return '';
+    return '<div class="warn-box" style="margin-top:10px"><b>具体问题</b><ul>' +
+      issues.map(function (it) {
+        var path = it.path || it.field || '';
+        return '<li>' + (path ? DF.esc(path) + '：' : '') + DF.esc(it.message || it.code || '不合法') + '</li>';
+      }).join('') + '</ul></div>';
+  }
+
+  /* 导出：一次选一条工作流；包内批量包含图、专家与 Skill。 */
+  function openExportBundle() {
+    if (state.wfError || state.wfLoading || !state.workflows.length) {
+      DF.toast(state.wfError ? '流程列表加载失败，暂时无法导出' : '没有可导出的工作流', 'warn');
+      return;
+    }
+    var preselected = state.wfIds.length === 1 && wfName(state.wfIds[0]) !== '未知流程'
+      ? state.wfIds[0] : state.workflows[0].id;
+    var options = state.workflows.map(function (w) {
+      return '<option value="' + DF.esc(w.id) + '"' + (w.id === preselected ? ' selected' : '') + '>' +
+        DF.esc(w.name) + '</option>';
+    }).join('');
+    var okBtnEl = null;
+    DF.modal.form({
+      title: '导出整体包',
+      width: 520,
+      body: '<div class="hint" style="margin-bottom:8px">整体包包含工作流图、节点绑定的专家，以及这些专家的全部 Skill；一次导出一条工作流。</div>' +
+        DF.field('工作流', '<select class="inp" id="ex-export-wf">' + options + '</select>', { required: true }) +
+        '<div id="ex-export-err"></div>',
+      okText: '导出',
+      onMount: function (b, close, okBtn) { okBtnEl = okBtn; },
+      onOk: function (b, close) {
+        if (bundleBusy) return;
+        var sel = b.querySelector('#ex-export-wf');
+        var id = sel ? sel.value : '';
+        if (!id) { DF.toast('请选择要导出的工作流', 'warn'); return; }
+        var name = wfName(id);
+        var errBox = b.querySelector('#ex-export-err');
+        if (errBox) errBox.innerHTML = '';
+        bundleBusy = true;
+        if (okBtnEl) { okBtnEl.disabled = true; okBtnEl.textContent = '导出中…'; }
+        apiCall(function () { return wfData.exportBundle(id); }).then(function (out) {
+          bundleBusy = false;
+          close();
+          DF.download(out.filename || (name + '-整体包.zip'), out.blob, out.contentType);
+          DF.toast('已导出「' + name + '」整体包', 'ok');
+        }, function (err) {
+          bundleBusy = false;
+          if (okBtnEl) { okBtnEl.disabled = false; okBtnEl.textContent = '导出'; }
+          if (errBox) {
+            errBox.innerHTML = '<div class="notice warn" style="margin:10px 0 0">' + DF.icon('warn', 14) +
+              '<span>' + DF.esc(bundleErrorText(err)) + '</span></div>' + bundleIssuesHtml(err);
+          }
+          DF.toast('导出失败：' + bundleErrorText(err), 'err');
+          if (err && err.status === 404) loadWorkflows();
+        });
+      }
+    });
+  }
+
+  function openImportPicker() {
+    if (bundleBusy) return;
+    var input = document.getElementById('ex-import-file');
+    if (!input) {
+      input = document.createElement('input');
+      input.type = 'file';
+      input.id = 'ex-import-file';
+      input.accept = '.zip,application/zip';
+      input.style.display = 'none';
+      document.body.appendChild(input);
+    }
+    input.value = '';
+    input.onchange = function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      startImportBundle(file);
+    };
+    input.click();
+  }
+
+  function startImportBundle(file) {
+    if (bundleBusy) return;
+    if (!/\.zip$/i.test(file.name || '')) { DF.toast('请选择 .zip 格式的整体包', 'warn'); return; }
+    if (file.size > BUNDLE_MAX_BYTES) {
+      DF.toast('整体包不能超过 512 MiB（当前 ' + DF.fmtBytes(file.size) + '）', 'warn');
+      return;
+    }
+    bundleBusy = true;
+    DF.modal.open({
+      title: '正在导入整体包',
+      width: 460,
+      body: '<div class="hint">正在上传并解析整体包，包内含工作流、专家与 Skill，请勿关闭页面。</div>'
+    });
+    apiCall(function () { return wfData.importBundle(file); }).then(function (result) {
+      bundleBusy = false;
+      /* 导入失败不回滚，成功也可能带重命名：两种结果都按服务端最新数据刷新。 */
+      loadWorkflows();
+      loadExperts();
+      showImportResult(result);
+    }, function (err) {
+      bundleBusy = false;
+      loadWorkflows();
+      loadExperts();
+      showImportError(err);
+    });
+  }
+
+  function showImportResult(result) {
+    var wf = (result && result.workflow) || {};
+    var created = (result && result.created) || {};
+    var skills = created.skills || [];
+    var experts = created.experts || [];
+    var warnings = (result && result.warnings) || [];
+    var warnHtml = warnings.length
+      ? '<div class="warn-box" style="margin-top:12px"><b>已有同名资产，已自动重命名</b><ul>' +
+        warnings.map(function (w) {
+          return '<li>' + DF.esc(w.message || ((w.path || '') + '：' + (w.code || 'renamed'))) + '</li>';
+        }).join('') + '</ul></div>'
+      : '';
+    var openHref = 'workflow-editor.html?id=' + encodeURIComponent(wf.id || '');
+    DF.modal.open({
+      title: '导入结果',
+      width: 560,
+      body: '<div id="ex-import-result">' +
+        '<p>已导入工作流 <b>' + DF.esc(wf.name || '未命名工作流') + '</b>。</p>' +
+        '<div class="kv"><span class="k">新建专家</span><span>' + experts.length + ' 位</span></div>' +
+        '<div class="kv"><span class="k">新建 Skill</span><span>' + skills.length + ' 个</span></div>' +
+        warnHtml +
+        '<div class="hint" style="margin-top:10px">导入不会覆盖或复用已有资产；重复导入会继续生成带后缀的副本。</div>' +
+        '</div>',
+      footer: '<button class="btn" id="ex-import-close">关闭</button>' +
+        '<a class="btn primary" id="ex-import-open" href="' + DF.esc(openHref) + '">打开工作流</a>',
+      onMount: function (b, close) {
+        var root = b.closest('.modal');
+        root.querySelector('#ex-import-close').onclick = close;
+      }
+    });
+  }
+
+  function showImportError(err) {
+    DF.modal.open({
+      title: '导入失败',
+      width: 560,
+      body: '<div id="ex-import-error">' +
+        '<div class="notice warn">' + DF.icon('warn', 14) + '<span>' + DF.esc(bundleErrorText(err)) + '</span></div>' +
+        bundleIssuesHtml(err) +
+        '<div class="hint" style="margin-top:10px">导入失败不回滚，可能已有专家或 Skill 创建成功；专家与流程列表已按最新数据刷新。</div>' +
+        '</div>',
+      footer: '<button class="btn" id="ex-import-error-close">关闭</button>',
+      onMount: function (b, close) {
+        var root = b.closest('.modal');
+        root.querySelector('#ex-import-error-close').onclick = close;
+      }
+    });
+  }
+
   /* ========== 新建专家弹窗 ========== */
   function openNewModal() {
     var palette = PALETTE.map(function (c, i) {
@@ -880,7 +1072,9 @@ import { renderMarkdown } from '../shared/markdown.js';
     breadcrumb: [{ label: '资产与注册' }, { label: '专家管理' }],
     title: '专家管理',
     subtitle: '注册并管理执行智能体角色',
-    actions: '<button class="btn primary" id="ex-new">' + DF.icon('plus', 14) + '新建专家</button>'
+    actions: '<button class="btn" id="ex-import" title="导入工作流整体包（含专家与 Skill）">' + DF.icon('upload', 14) + '导入整体包</button>' +
+      '<button class="btn" id="ex-export" title="选择一条工作流，导出专家与 Skill 整体包">' + DF.icon('download', 14) + '导出整体包</button>' +
+      '<button class="btn primary" id="ex-new">' + DF.icon('plus', 14) + '新建专家</button>'
   });
   try {
     state.wfIds = new URLSearchParams(location.search).getAll('workflowId').filter(Boolean);
@@ -888,5 +1082,10 @@ import { renderMarkdown } from '../shared/markdown.js';
   render();
   var newBtn = document.getElementById('ex-new');
   if (newBtn) newBtn.onclick = openNewModal;
+  var importBtn = document.getElementById('ex-import');
+  if (importBtn) importBtn.onclick = openImportPicker;
+  var exportBtn = document.getElementById('ex-export');
+  if (exportBtn) exportBtn.onclick = openExportBundle;
+  syncBundleButtons();
   loadWorkflows();
   loadExperts();

@@ -5,7 +5,7 @@
  * 不渲染、不弹 Toast、不实现拓扑规则（validate.js）。
  */
 
-import { ApiError, request, requestText } from '../shared/http.js';
+import { ApiError, request, requestText, requestBlob } from '../shared/http.js';
 
 const BASE = '/api/v1/workflows';
 
@@ -24,6 +24,26 @@ function filenameFrom(headers, fallback) {
   const raw = headers && typeof headers.get === 'function' ? headers.get('content-disposition') : '';
   const m = /filename="?([^";]+)"?/.exec(raw || '');
   return m ? m[1] : fallback;
+}
+
+/** 工作流整体包（API-59）：zip 二进制，文件名优先取 Content-Disposition。 */
+async function exportBundle(id) {
+  const res = await requestBlob({
+    method: 'GET',
+    path: BASE + '/' + encodeURIComponent(id) + '/bundle'
+  });
+  return {
+    blob: res.blob,
+    filename: filenameFrom(res.headers, 'workflow-' + id + '.zip'),
+    contentType: res.contentType || 'application/zip'
+  };
+}
+
+/** 工作流整体包导入（API-60）：一次一个 zip，导入总是新建、不覆盖。 */
+function importBundle(file) {
+  const form = new FormData();
+  form.append('file', file);
+  return request({ method: 'POST', path: BASE + '/import-bundle', body: form });
 }
 
 export function createWorkflowData() {
@@ -140,6 +160,8 @@ export function createWorkflowData() {
     validate: validate,
     exportDsl: exportDsl,
     importDsl: importDsl,
+    exportBundle: exportBundle,
+    importBundle: importBundle,
     revisionOf: revisionOf
   };
 }

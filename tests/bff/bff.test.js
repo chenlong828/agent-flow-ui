@@ -82,6 +82,14 @@ async function setup() {
         body
       }, { Location: '/api/v1/echo/1', 'X-Request-Id': req.headers['x-request-id'] || '' });
     }
+    if (url.pathname === '/api/v1/workflows/import-bundle') {
+      const body = await readBody(req);
+      return json(res, 201, {
+        method: req.method,
+        bytes: body.length,
+        contentType: req.headers['content-type'] || ''
+      }, { Location: '/api/v1/workflows/w-imported' });
+    }
     return json(res, 404, { error: { code: 'not_found', message: 'upstream 404' } });
   });
   const upstreamPort = await listen(upstream);
@@ -187,6 +195,29 @@ test('超出 body 上限返回 413', async () => {
   });
   assert.equal(response.status, 413);
   assert.equal((await response.json()).error.code, 'payload_too_large');
+});
+
+test('整体包导入路径不受默认 25 MiB / 配置上限约束（API-60 按 512 MiB 文件放宽）', async () => {
+  const body = 'x'.repeat(100);
+  const response = await fetch(ctx.base + '/api/v1/workflows/import-bundle', {
+    method: 'POST',
+    headers: { 'Content-Type': 'multipart/form-data; boundary=probe' },
+    body
+  });
+  assert.equal(response.status, 201);
+  assert.equal(response.headers.get('location'), '/api/v1/workflows/w-imported');
+  const result = await response.json();
+  assert.equal(result.method, 'POST');
+  assert.equal(result.bytes, body.length);
+  assert.match(result.contentType, /multipart\/form-data/);
+
+  // 同一上限配置下，其他路径仍按 64 字节拦截，证明只放宽了导入路径。
+  const other = await fetch(ctx.base + '/api/v1/echo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body
+  });
+  assert.equal(other.status, 413);
 });
 
 test('默认 body 上限覆盖 Skill 附件上传（>1 MiB）', async () => {

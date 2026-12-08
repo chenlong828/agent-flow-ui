@@ -101,3 +101,77 @@ test('importDsl 先拒绝非法 JSON，再 POST 原始 DSL', async () => {
   assert.equal(result.workflow.id, 'w9');
   assert.equal(JSON.parse(calls[0].init.body).dslVersion, 1);
 });
+
+test('exportBundle 取 zip 二进制并按 Content-Disposition 命名', async () => {
+  const zip = { size: 4, bytes: 'PK\u0003\u0004' };
+  const calls = stubFetch(() => ({
+    ok: true,
+    status: 200,
+    headers: {
+      get: (name) => {
+        if (name === 'content-disposition') return 'attachment; filename="flow-whole.zip"';
+        if (name === 'content-type') return 'application/zip';
+        return null;
+      }
+    },
+    blob: async () => zip
+  }));
+  const data = createWorkflowData();
+  const out = await data.exportBundle('w1');
+  assert.equal(calls[0].path, '/api/v1/workflows/w1/bundle');
+  assert.equal(calls[0].init.method, 'GET');
+  assert.equal(out.blob, zip);
+  assert.equal(out.filename, 'flow-whole.zip');
+  assert.equal(out.contentType, 'application/zip');
+});
+
+test('exportBundle 缺失文件名回退到 workflow-<id>.zip，错误体仍归一 issues', async () => {
+  stubFetch(() => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    blob: async () => ({ size: 1 })
+  }));
+  const data = createWorkflowData();
+  const out = await data.exportBundle('w2');
+  assert.equal(out.filename, 'workflow-w2.zip');
+
+  stubFetch(() => jsonResponse({
+    error: {
+      code: 'validation_error',
+      message: '图不合法',
+      details: { issues: [{ path: 'graph.nodes', message: '缺少结束节点' }] }
+    }
+  }, 400));
+  await assert.rejects(data.exportBundle('w3'), (err) => {
+    assert.ok(err instanceof ApiError);
+    assert.equal(err.status, 400);
+    assert.equal(err.message, '图不合法');
+    assert.equal(err.issues[0].path, 'graph.nodes');
+    return true;
+  });
+});
+
+test('importBundle 用 multipart 字段 file，且不手动设置 Content-Type', async () => {
+  const calls = stubFetch(() => jsonResponse({
+    workflow: { id: 'w9', name: '迁移流程', revision: 1 },
+    created: {
+      skills: [{ key: 's1', id: 's9', name: '需求拆解', slug: 'requirement-breakdown' }],
+      experts: [{ key: 'e1', id: 'e9', name: '需求分析专家' }]
+    },
+    warnings: [{ code: 'renamed', path: 'skills[0]', message: 'Skill 重命名为 需求拆解 (2)' }]
+  }, 201));
+  const data = createWorkflowData();
+  const file = new Blob(['PK'], { type: 'application/zip' });
+  const result = await data.importBundle(file);
+  assert.equal(calls[0].path, '/api/v1/workflows/import-bundle');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers['Content-Type'], undefined);
+  assert.ok(calls[0].init.body instanceof FormData);
+  const sent = calls[0].init.body.get('file');
+  assert.equal(sent.size, 2);
+  assert.equal(sent.type, 'application/zip');
+  assert.equal(result.workflow.id, 'w9');
+  assert.equal(result.created.experts.length, 1);
+  assert.equal(result.warnings[0].code, 'renamed');
+});
