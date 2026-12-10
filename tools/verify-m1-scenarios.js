@@ -474,7 +474,7 @@ async function scn0004T7(browser) {
 
     await ctx.page.locator('#in-launch').click();
     await ctx.page.locator('#stub-intent').waitFor({ timeout: 5000 });
-    assert.equal(await ctx.page.locator('#rn-path').inputValue(), '');
+    assert.equal(await ctx.page.locator('#rn-path').inputValue(), paths[0], '输入框应默认带出该执行节点最近一条路径');
 
     await ctx.page.locator('#rn-path-toggle').click();
     await ctx.page.locator('.ws-path-item').first().waitFor({ timeout: 3000 });
@@ -553,6 +553,95 @@ async function scn0004T8(browser) {
     assert.equal(await ctx.page.locator('#rn-path').inputValue(), '/tmp/scn0004/manual-path', '无历史时仍可手输绝对路径');
     noErrors(ctx);
   } finally { await ctx.page.close(); }
+}
+
+async function scn0004T17(browser) {
+  const ctx = await open(browser, 'instances', '', {
+    b3: fakeB3, setup: runFixtures, initScript: launchEditorInit, wait: 900
+  });
+  const page = ctx.page;
+  const recentWf = '22222222-2222-4222-8222-222222222222';
+  const latestPath = '/tmp/scn0004/pref-latest';
+  try {
+    await page.evaluate(function (seed) {
+      localStorage.setItem('df-launch-recent-workflows', JSON.stringify({ v: 1, ids: [seed.wf] }));
+      localStorage.setItem('df-launch-workspace-paths', JSON.stringify({
+        v: 1, byClient: { 'client-stub-01': [seed.path, '/tmp/scn0004/pref-older'] }
+      }));
+      localStorage.setItem('df-launch-intent', JSON.stringify({ v: 1, remember: true, markdown: '## 上次意图\n\n- 继续调试' }));
+    }, { wf: recentWf, path: latestPath });
+
+    await page.locator('#in-launch').click();
+    await page.locator('#stub-intent').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('#rn-wf').inputValue(), recentWf, '工作流下拉应默认选中最近一次');
+    assert.equal(await page.locator('#rn-wf option').first().getAttribute('value'), recentWf, '最近工作流应排在下拉首位');
+    assert.equal(await page.locator('#rn-path').inputValue(), latestPath, '工作区路径应默认带出最近一条');
+    assert.equal(await page.locator('#rn-remember-intent').isChecked(), true, '应恢复上次的勾选状态');
+    assert.equal(await page.locator('#stub-intent').inputValue(), '## 上次意图\n\n- 继续调试', '应回填上次记录的意图');
+
+    const nextWf = '33333333-3333-4333-8333-333333333333';
+    const nextPath = '/tmp/scn0004/pref-next';
+    await page.selectOption('#rn-wf', nextWf);
+    await page.fill('#rn-path', nextPath);
+    await page.fill('#stub-intent', '## 本次意图\n\n- 调试新路径');
+    await page.locator('.modal .d-foot .btn.primary').click();
+    await page.waitForURL(/instance-detail\.html\?id=/, { timeout: 8000 });
+    await page.waitForTimeout(200);
+
+    const saved = await page.evaluate(function () {
+      return {
+        wf: JSON.parse(localStorage.getItem('df-launch-recent-workflows')),
+        ws: JSON.parse(localStorage.getItem('df-launch-workspace-paths')),
+        intent: JSON.parse(localStorage.getItem('df-launch-intent'))
+      };
+    });
+    assert.deepEqual(saved.wf.ids.slice(0, 2), [nextWf, recentWf], '发起成功的工作流应置顶');
+    assert.deepEqual(saved.ws.byClient['client-stub-01'].slice(0, 2), [nextPath, latestPath], '发起成功的路径应置顶');
+    assert.equal(saved.intent.remember, true);
+    assert.equal(saved.intent.markdown, '## 本次意图\n\n- 调试新路径');
+
+    await page.goto(BASE + '/pages/instances.html');
+    await page.locator('#in-launch').waitFor({ timeout: 5000 });
+    await page.locator('#in-launch').click();
+    await page.locator('#stub-intent').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('#rn-wf').inputValue(), nextWf, '再次打开应带出最新工作流');
+    assert.equal(await page.locator('#rn-path').inputValue(), nextPath, '再次打开应带出最新路径');
+    assert.equal(await page.locator('#rn-remember-intent').isChecked(), true);
+    assert.equal(await page.locator('#stub-intent').inputValue(), '## 本次意图\n\n- 调试新路径');
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0004T18(browser) {
+  const ctx = await open(browser, 'instances', '', {
+    b3: fakeB3, setup: runFixtures, initScript: launchEditorInit, wait: 900
+  });
+  const page = ctx.page;
+  try {
+    await page.evaluate(function () {
+      localStorage.setItem('df-launch-recent-workflows', 'not-json');
+      localStorage.setItem('df-launch-workspace-paths', JSON.stringify({ v: 2, byClient: {} }));
+      localStorage.setItem('df-launch-intent', JSON.stringify({ v: 1, remember: 'yes', markdown: 42 }));
+    });
+    await page.locator('#in-launch').click();
+    await page.locator('#stub-intent').waitFor({ timeout: 5000 });
+
+    const firstWf = await page.locator('#rn-wf option').first().getAttribute('value');
+    assert.equal(await page.locator('#rn-wf').inputValue(), firstWf, '损坏记录不得改变默认工作流');
+    assert.equal(await page.locator('#rn-path').inputValue(), '', '无可用历史时路径保持为空');
+    assert.equal(await page.locator('#rn-remember-intent').isChecked(), false, '损坏记录按未勾选处理');
+    assert.equal(await page.locator('#stub-intent').inputValue(), '', '损坏记录不回填意图');
+
+    await page.fill('#rn-path', '/tmp/scn0004/corrupt-fallback');
+    await page.fill('#stub-intent', '## 兜底\n\n- 损坏记录不阻塞发起');
+    await page.locator('.modal .d-foot .btn.primary').click();
+    await page.waitForURL(/instance-detail\.html\?id=/, { timeout: 8000 });
+    await page.waitForTimeout(200);
+    const intent = await page.evaluate(function () { return JSON.parse(localStorage.getItem('df-launch-intent')); });
+    assert.equal(intent.remember, false, '未勾选时不得记录本次意图');
+    assert.equal(intent.markdown, '', '未勾选时不得写入本次意图正文');
+    noErrors(ctx);
+  } finally { await page.close(); }
 }
 
 async function scn0004T9(browser) {
@@ -2667,7 +2756,9 @@ const SCENARIOS = [
     ['SCN-0004-T13', '正', '节点专家名优先 expertName，已删除专家不显示裸 UUID', scn0004T13],
     ['SCN-0004-T14', '正', '运行列表与筛选横幅优先 workflowName', scn0004T14],
     ['SCN-0004-T15', '正', '删除弹窗提示未结束运行；删除后历史运行仍可读', scn0004T15],
-    ['SCN-0004-T16', '反', '409 references 含 run 时提示有未结束的运行且不删除', scn0004T16]
+    ['SCN-0004-T16', '反', '409 references 含 run 时提示有未结束的运行且不删除', scn0004T16],
+    ['SCN-0004-T17', '正', '发起运行记住最近工作流/工作区路径与勾选的启动意图，下次打开自动带出', scn0004T17],
+    ['SCN-0004-T18', '反', '偏好记录损坏时回落到默认值且不阻塞发起，未勾选不记录意图', scn0004T18]
   ]],
   ['SCN-0022', '执行中确认点（MCP confirmation_request）', [
     ['SCN-0022-T1', '正', '按 verdict.kind 识别执行中确认点并渲染问题/上下文/选项', scn0022T1],

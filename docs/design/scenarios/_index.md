@@ -3,7 +3,7 @@ layer: design
 module: global
 status: current
 generated: true
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # 场景索引
@@ -13,8 +13,8 @@ updated: 2026-12-08
 ## 统计
 
 - 场景：25
-- 文档用例：138
-- Playwright runner：102
+- 文档用例：140
+- Playwright runner：104
 - 其他执行层：36（引擎 / BFF / 真实 B1）
 
 ## 清单

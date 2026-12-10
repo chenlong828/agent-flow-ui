@@ -21,6 +21,7 @@ import {
   ACTIVE_STATES
 } from '../run/data.js';
 import { launchInputsFieldHTML, mountLaunchInputs } from '../run/views/launch-inputs.js';
+import { createLaunchPrefs } from '../run/launch-prefs.js';
 
 const { esc, icon, tag } = DF;
 const runs = createRunData();
@@ -36,63 +37,12 @@ const TAB_STATE = {
 
 const DEFAULT_WORKSPACE_PATH = '';
 
-/* 工作区路径历史按执行节点（clientId）隔离，每节点最多 10 条。
- * 只存 UI 偏好，不参与运行业务数据；同一 clientId 的多个 Harness 共用一份历史。 */
-const WS_HISTORY_KEY = 'df-launch-workspace-paths';
-const WS_HISTORY_MAX = 10;
-
-function readWorkspaceHistory() {
-  const empty = { v: 1, byClient: {} };
-  let raw;
-  try { raw = localStorage.getItem(WS_HISTORY_KEY); } catch { return empty; }
-  if (!raw) return empty;
-  try {
-    const parsed = JSON.parse(raw);
-    if (!parsed || parsed.v !== 1 || !parsed.byClient || typeof parsed.byClient !== 'object' || Array.isArray(parsed.byClient)) return empty;
-    const byClient = {};
-    Object.keys(parsed.byClient).forEach(function (clientId) {
-      const list = parsed.byClient[clientId];
-      if (!Array.isArray(list)) return;
-      const clean = [];
-      list.forEach(function (path) {
-        if (typeof path !== 'string' || path.charAt(0) !== '/') return;
-        if (clean.indexOf(path) >= 0 || clean.length >= WS_HISTORY_MAX) return;
-        clean.push(path);
-      });
-      byClient[clientId] = clean;
-    });
-    return { v: 1, byClient: byClient };
-  } catch {
-    return empty;
-  }
+/* 发起运行弹窗的本机偏好（工作区路径历史 / 最近工作流 / 启动意图）统一由
+ * run/launch-prefs 读写；页面不再直接碰 localStorage，也不参与键的形状校验。 */
+function browserStorage() {
+  try { return window.localStorage; } catch { return null; }
 }
-
-function writeWorkspaceHistory(data) {
-  try { localStorage.setItem(WS_HISTORY_KEY, JSON.stringify(data)); } catch { /* 隐私模式忽略 */ }
-}
-
-function workspacePathsOf(clientId) {
-  if (!clientId) return [];
-  const list = readWorkspaceHistory().byClient[clientId];
-  return Array.isArray(list) ? list : [];
-}
-
-function rememberWorkspacePath(clientId, path) {
-  if (!clientId || typeof path !== 'string' || path.charAt(0) !== '/') return;
-  const data = readWorkspaceHistory();
-  const list = data.byClient[clientId] || [];
-  data.byClient[clientId] = [path].concat(list.filter(function (p) { return p !== path; })).slice(0, WS_HISTORY_MAX);
-  writeWorkspaceHistory(data);
-}
-
-function forgetWorkspacePath(clientId, path) {
-  if (!clientId) return;
-  const data = readWorkspaceHistory();
-  const list = (data.byClient[clientId] || []).filter(function (p) { return p !== path; });
-  if (list.length) data.byClient[clientId] = list;
-  else delete data.byClient[clientId];
-  writeWorkspaceHistory(data);
-}
+const launchPrefs = createLaunchPrefs(browserStorage());
 
 function harnessClientId(harnesses, harnessId) {
   const h = (harnesses || []).find(function (x) { return x.id === harnessId; });
@@ -308,7 +258,7 @@ function mountWorkspacePicker(body, harnesses) {
 
   function renderList() {
     const clientId = currentClientId();
-    const paths = workspacePathsOf(clientId);
+    const paths = launchPrefs.workspacePaths(clientId);
     if (!paths.length) {
       pop.innerHTML = '<div class="ws-path-empty">' +
         (clientId ? '该执行节点暂无历史路径<div class="hint">发起运行成功后会记录，最多保留 10 条</div>'
@@ -368,7 +318,7 @@ function mountWorkspacePicker(body, harnesses) {
     const del = e.target.closest('[data-del]');
     if (del) {
       e.stopPropagation();
-      forgetWorkspacePath(currentClientId(), del.dataset.del);
+      launchPrefs.forgetWorkspacePath(currentClientId(), del.dataset.del);
       renderList();
       return;
     }
@@ -393,16 +343,17 @@ function mountWorkspacePicker(body, harnesses) {
 /* ---------------- 发起运行（含图片初始资料） ---------------- */
 
 function launchBodyHTML(wfList, harnesses, usable) {
+  const recentWfList = launchPrefs.orderWorkflows(wfList);
   const options = harnesses.map(function (h) {
     const bound = Boolean(h.enabled && h.clientId);
     return '<option value="' + esc(h.id) + '"' + (bound ? '' : ' disabled') + '>' +
       esc(h.name) + '（' + esc(h.kind) + (h.clientId ? ' · ' + esc(h.clientId) : ' · 未绑定执行节点') + (h.enabled ? '' : ' · 已停用') + '）</option>';
   }).join('');
   return DF.field('工作流',
-      '<select class="inp" id="rn-wf">' + wfList.map(function (w) {
+      '<select class="inp" id="rn-wf">' + recentWfList.map(function (w) {
         return '<option value="' + esc(w.id) + '">' + esc(w.name) + '（r' + esc(w.revision) + ' · ' + esc(w.nodeCount) + ' 节点）</option>';
       }).join('') + '</select>',
-      { required: true, hint: '启动时冻结当前图快照；split/fanout 节点暂不可执行' }) +
+      { required: true, hint: '默认选中最近成功发起的工作流；启动时冻结当前图快照；split/fanout 节点暂不可执行' }) +
     DF.field('执行 Harness',
       '<select class="inp" id="rn-harness">' + options + '</select>',
       { required: true, hint: usable.length ? '只列出已绑定执行节点且启用的 Harness' : '没有可用的执行节点：请先在 Harness 详情登记 clientId 与凭据' }) +
@@ -412,16 +363,31 @@ function launchBodyHTML(wfList, harnesses, usable) {
         '<button type="button" class="ws-path-toggle" id="rn-path-toggle" title="选择最近使用的工作区路径" aria-label="选择最近使用的工作区路径" aria-expanded="false">' + icon('down', 14) + '</button>' +
         '<div class="ws-path-pop" id="rn-path-pop" hidden></div>' +
       '</div>',
-      { required: true, hint: '执行节点上的绝对路径；下拉列出该执行节点最近 10 条，同一 clientId + 路径已有实例时复用' }) +
+      { required: true, hint: '执行节点上的绝对路径；默认带出该节点最近一条，下拉列出最近 10 条，同一 clientId + 路径已有实例时复用' }) +
     DF.field('启动意图（Markdown）',
       '<div class="rn-editor" id="rn-intent"></div>',
       { required: true, hint: '所见即所得编辑，保存后作为 intentMarkdown 传给 start 节点' }) +
+    '<label class="rn-check"><input type="checkbox" id="rn-remember-intent"> 记录本次启动意图（仅保存在本机，下次打开自动带出）</label>' +
     launchInputsFieldHTML() +
     '<label class="rn-check"><input type="checkbox" id="rn-auto"> 自动通过人工确认节点（autoConfirm）</label>';
 }
 
 function mountLaunchForm(body, harnesses, usable) {
-  if (usable.length) document.getElementById('rn-harness').value = usable[0].id;
+  const harnessSel = body.querySelector('#rn-harness');
+  const pathInput = body.querySelector('#rn-path');
+  if (usable.length) harnessSel.value = usable[0].id;
+
+  /* 工作区路径默认带出当前执行节点最近一条；切换 Harness 时同步改写为该节点最新路径。 */
+  function syncWorkspacePath() {
+    pathInput.value = launchPrefs.latestWorkspacePath(harnessClientId(harnesses, harnessSel.value));
+  }
+  syncWorkspacePath();
+  harnessSel.addEventListener('change', syncWorkspacePath);
+
+  const storedIntent = launchPrefs.readIntent();
+  body.querySelector('#rn-remember-intent').checked = storedIntent.remember;
+  state.intent = storedIntent.remember ? storedIntent.markdown : '';
+
   state.wsPickerDispose = mountWorkspacePicker(body, harnesses);
   state.editor = null;
   state.launchView = mountLaunchInputs(body, {
@@ -429,7 +395,7 @@ function mountLaunchForm(body, harnesses, usable) {
     remove: function (inputId) { return runs.deleteInput(inputId); }
   });
   mountMarkdown(document.getElementById('rn-intent'), {
-    markdown: '',
+    markdown: storedIntent.remember ? storedIntent.markdown : '',
     editable: true,
     onChange: function (md) { state.intent = md; }
   }).then(function (handle) {
@@ -448,6 +414,7 @@ async function submitLaunch(body, close, harnesses) {
   const harnessId = body.querySelector('#rn-harness').value;
   const workspacePath = body.querySelector('#rn-path').value.trim();
   const autoConfirm = body.querySelector('#rn-auto').checked;
+  const rememberIntent = body.querySelector('#rn-remember-intent').checked;
   const intentMarkdown = state.editor && typeof state.editor.getMarkdown === 'function'
     ? String(state.editor.getMarkdown() || '')
     : (state.intent != null ? String(state.intent) : '');
@@ -479,7 +446,9 @@ async function submitLaunch(body, close, harnesses) {
     const result = await runs.start(wfId, payload);
     if (state.launchView !== view) return; // 启动期间被关闭：不跳转，避免把用户带走
     view.staging.markBound();
-    rememberWorkspacePath(harnessClientId(harnesses, harnessId), workspacePath);
+    launchPrefs.rememberWorkspacePath(harnessClientId(harnesses, harnessId), workspacePath);
+    launchPrefs.rememberWorkflow(wfId);
+    launchPrefs.saveIntent(intentMarkdown, rememberIntent);
     closeRunModal(close);
     DF.toast('已发起运行 ' + shortId(result.runId), 'ok');
     state.now = Date.now();
