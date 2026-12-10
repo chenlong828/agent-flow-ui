@@ -96,6 +96,10 @@ const RUN_HISTORY = 'aaaaaaaa-0000-4000-8000-000000000005';
 const RUN_RESUME = 'aaaaaaaa-0000-4000-8000-000000000006';
 const RUN_RESUME_CONFLICT = 'aaaaaaaa-0000-4000-8000-000000000007';
 const RUN_RESUME_503 = 'aaaaaaaa-0000-4000-8000-000000000008';
+const RUN_DONE = 'aaaaaaaa-0000-4000-8000-000000000001';
+const RUN_DONE_CANCELLED = 'aaaaaaaa-0000-4000-8000-000000000004';
+const RUN_HIDDEN = 'aaaaaaaa-0000-4000-8000-000000000017';
+const RUN_VISIBILITY_409 = 'aaaaaaaa-0000-4000-8000-000000000018';
 const HISTORY_WF = '99999999-9999-4999-8999-999999999999';
 
 /** 超时等待态的可注入夹具：常见于续跑前的 run，带 taskId 与 timeout error。 */
@@ -275,6 +279,21 @@ function launchEditorInit() {
 }
 function openRunPage(browser, page, query) {
   return open(browser, page, query || '', { b3: fakeB3, setup: runFixtures, wait: 900 });
+}
+
+/** 捕获 PATCH /runs 请求体：单条与批量可见性共用同一端点。 */
+function captureVisibility(page) {
+  const sent = [];
+  page.on('request', function (req) {
+    if (req.method() !== 'PATCH') return;
+    if (!/\/api\/v1\/runs$/.test(new URL(req.url()).pathname)) return;
+    try { sent.push(JSON.parse(req.postData() || '{}')); } catch { sent.push(null); }
+  });
+  return sent;
+}
+
+function runRow(page, id) {
+  return page.locator('tr[data-run="' + id + '"]');
 }
 
 async function scn0004T1(browser) {
@@ -642,6 +661,130 @@ async function scn0004T18(browser) {
     assert.equal(intent.markdown, '', '未勾选时不得写入本次意图正文');
     noErrors(ctx);
   } finally { await page.close(); }
+}
+
+async function scn0004T19(browser) {
+  const ctx = await openRunPage(browser, 'instances');
+  const sent = captureVisibility(ctx.page);
+  try {
+    const page = ctx.page;
+    assert.equal(await page.locator('#page-body tbody tr').count(), 5);
+    assert.equal(await runRow(page, RUN_DONE).locator('[data-act="hide"]').count(), 1);
+
+    await runRow(page, RUN_DONE).locator('[data-act="hide"]').click();
+    assert.match(await page.locator('.modal').innerText(), /不会删除运行/);
+    assert.match(await page.locator('.modal').innerText(), /显示已隐藏/);
+    await page.locator('#mc-ok').click();
+    await page.waitForTimeout(700);
+
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0], { runIds: [RUN_DONE], hidden: true });
+    assert.equal(await page.locator('#page-body tbody tr').count(), 4, '默认列表隐藏后应少一行');
+    assert.equal(await runRow(page, RUN_DONE).count(), 0);
+    const labels = await page.locator('#in-tabs .tab').allTextContents();
+    assert.ok(labels.some((x) => x.includes('全部') && x.includes('4')), '全部计数: ' + labels.join('|'));
+    assert.ok(labels.some((x) => x.includes('已结束') && x.includes('1')), '已结束计数: ' + labels.join('|'));
+    assert.match(await page.locator('.toast').last().innerText(), /已隐藏 1 条/);
+    noErrors(ctx);
+  } finally { await ctx.page.close(); }
+}
+
+async function scn0004T20(browser) {
+  const ctx = await open(browser, 'instances', '', {
+    b3: fakeB3,
+    setup: function () { runFixtures(); addRunFixture(snapshotRun(RUN_HIDDEN, { hidden: true })); },
+    wait: 900
+  });
+  const sent = captureVisibility(ctx.page);
+  try {
+    const page = ctx.page;
+    assert.equal(await page.locator('#page-body tbody tr').count(), 5, '默认不显示已隐藏运行');
+    assert.equal(await runRow(page, RUN_HIDDEN).count(), 0);
+
+    await Promise.all([
+      page.waitForURL(/hidden=1/, { timeout: 5000 }),
+      page.locator('#in-show-hidden').click()
+    ]);
+    await page.waitForTimeout(700);
+    assert.equal(await page.locator('#page-body tbody tr').count(), 6);
+    assert.equal(await runRow(page, RUN_HIDDEN).locator('.tag.gray', { hasText: '已隐藏' }).count(), 1);
+    assert.equal(await runRow(page, RUN_HIDDEN).locator('[data-act="hide"]').count(), 0, '已隐藏行不再显示隐藏入口');
+    assert.equal(await runRow(page, RUN_HIDDEN).locator('.in-row-check').count(), 0, '已隐藏行不能再次勾选');
+    const labels = await page.locator('#in-tabs .tab').allTextContents();
+    assert.ok(labels.some((x) => x.includes('全部') && x.includes('6')), '全部计数: ' + labels.join('|'));
+
+    await runRow(page, RUN_HIDDEN).locator('[data-act="unhide"]').click();
+    await page.waitForTimeout(700);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0], { runIds: [RUN_HIDDEN], hidden: false });
+    assert.equal(await runRow(page, RUN_HIDDEN).locator('.tag.gray', { hasText: '已隐藏' }).count(), 0);
+    assert.equal(await runRow(page, RUN_HIDDEN).locator('.in-row-check').count(), 1, '取消隐藏后恢复勾选');
+    assert.equal(await page.locator('#page-body tbody tr').count(), 6, '显示已隐藏时取消隐藏不改变行数');
+    assert.match(await page.locator('.toast').last().innerText(), /已取消隐藏 1 条/);
+    noErrors(ctx);
+  } finally { await ctx.page.close(); }
+}
+
+async function scn0004T21(browser) {
+  const ctx = await openRunPage(browser, 'instances');
+  const sent = captureVisibility(ctx.page);
+  try {
+    const page = ctx.page;
+    await page.locator('#in-check-all').check();
+    assert.equal(await page.locator('.in-row-check:checked').count(), 2, '全选只覆盖已结束且未隐藏的行');
+    assert.match(await page.locator('#in-hide-selected').innerText(), /隐藏所选（2）/);
+    await page.locator('#in-check-all').uncheck();
+    assert.equal(await page.locator('.in-row-check:checked').count(), 0);
+
+    await runRow(page, RUN_DONE).locator('.in-row-check').check();
+    await runRow(page, RUN_DONE_CANCELLED).locator('.in-row-check').check();
+    assert.match(await page.locator('#in-hide-selected').innerText(), /隐藏所选（2）/);
+    await page.locator('#in-hide-selected').click();
+    assert.match(await page.locator('.modal').innerText(), /2 个已结束运行/);
+    await page.locator('#mc-ok').click();
+    await page.waitForTimeout(700);
+
+    assert.equal(sent.length, 1, '批量只提交一次');
+    assert.deepEqual(sent[0].runIds.slice().sort(), [RUN_DONE, RUN_DONE_CANCELLED].sort());
+    assert.equal(sent[0].hidden, true);
+    assert.equal(await page.locator('#page-body tbody tr').count(), 3);
+    const labels = await page.locator('#in-tabs .tab').allTextContents();
+    assert.ok(labels.some((x) => x.includes('全部') && x.includes('3')), '全部计数: ' + labels.join('|'));
+    assert.equal(await page.locator('#in-hide-selected').isVisible(), false, '操作后清空勾选并收起按钮');
+    noErrors(ctx);
+  } finally { await ctx.page.close(); }
+}
+
+async function scn0004T22(browser) {
+  const ctx = await open(browser, 'instances', '', {
+    b3: fakeB3,
+    setup: function () {
+      runFixtures();
+      addRunFixture(snapshotRun(RUN_VISIBILITY_409, {
+        visibilityError: {
+          status: 409,
+          body: { error: { code: 'invalid_state', message: '运行尚未结束，不能隐藏', details: { reason: 'run_not_done' } } }
+        }
+      }));
+    },
+    wait: 900
+  });
+  const sent = captureVisibility(ctx.page);
+  try {
+    const page = ctx.page;
+    assert.equal(await runRow(page, RUN_WAIT).locator('[data-act="hide"]').count(), 0, '非终态行无隐藏入口');
+    assert.equal(await runRow(page, RUN_WAIT).locator('.in-row-check').count(), 0, '非终态行不可勾选');
+    assert.equal(await runRow(page, RUN_RUNNING).locator('[data-act="hide"]').count(), 0);
+
+    await runRow(page, RUN_VISIBILITY_409).locator('[data-act="hide"]').click();
+    await page.locator('#mc-ok').click();
+    await page.waitForTimeout(700);
+    assert.equal(sent.length, 1, '409 后不得自动重试');
+    assert.match(await page.locator('.toast').last().innerText(), /运行尚未结束，不能隐藏/);
+    assert.equal(await page.locator('#page-body tbody tr').count(), 6, '刷新后列表保持原样');
+    assert.equal(await runRow(page, RUN_VISIBILITY_409).locator('.tag.gray', { hasText: '已隐藏' }).count(), 0);
+    noErrors(ctx);
+  } finally { await ctx.page.close(); }
 }
 
 async function scn0004T9(browser) {
@@ -2758,7 +2901,11 @@ const SCENARIOS = [
     ['SCN-0004-T15', '正', '删除弹窗提示未结束运行；删除后历史运行仍可读', scn0004T15],
     ['SCN-0004-T16', '反', '409 references 含 run 时提示有未结束的运行且不删除', scn0004T16],
     ['SCN-0004-T17', '正', '发起运行记住最近工作流/工作区路径与勾选的启动意图，下次打开自动带出', scn0004T17],
-    ['SCN-0004-T18', '反', '偏好记录损坏时回落到默认值且不阻塞发起，未勾选不记录意图', scn0004T18]
+    ['SCN-0004-T18', '反', '偏好记录损坏时回落到默认值且不阻塞发起，未勾选不记录意图', scn0004T18],
+    ['SCN-0004-T19', '正', '单条隐藏已结束运行后默认列表与 Tab 计数同步', scn0004T19],
+    ['SCN-0004-T20', '正', '显示已隐藏后出现隐藏标签并可取消隐藏', scn0004T20],
+    ['SCN-0004-T21', '正', '批量隐藏所选只提交已结束且未隐藏的运行', scn0004T21],
+    ['SCN-0004-T22', '反', '非终态运行无隐藏入口；409 提示且列表保持原样', scn0004T22]
   ]],
   ['SCN-0022', '执行中确认点（MCP confirmation_request）', [
     ['SCN-0022-T1', '正', '按 verdict.kind 识别执行中确认点并渲染问题/上下文/选项', scn0022T1],

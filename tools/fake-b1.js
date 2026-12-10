@@ -162,7 +162,8 @@ for (const k of Object.keys(MOCK)) {
       harnessId: run.harnessId, harnessName: run.harnessName || '本机研发 Harness',
       clientId: run.clientId, instanceId: run.instanceId,
       state: run.state, outcome: run.outcome, currentNodeId: run.currentNodeId,
-      archiveState: run.archiveState, createdAt: run.createdAt, startedAt: run.startedAt, finishedAt: run.finishedAt
+      archiveState: run.archiveState, hidden: Boolean(run.hidden),
+      createdAt: run.createdAt, startedAt: run.startedAt, finishedAt: run.finishedAt
     };
   }
   function runDetail(run) {
@@ -315,17 +316,75 @@ for (const k of Object.keys(MOCK)) {
     run.finishedAt = null;
     return { status: 200, body: runDetail(run) };
   }
+  /** 批量可见性：校验顺序与后端一致（400 → 404 → 409），整批原子。 */
+  function setVisibilityResult(body) {
+    function invalid(details) {
+      return { status: 400, body: { error: { code: 'validation_error', message: '请求不合法', details: details } } };
+    }
+    const runIds = body && Array.isArray(body.runIds) ? body.runIds : null;
+    const hidden = body && body.hidden;
+    if (typeof hidden !== 'boolean') return Promise.resolve(invalid({ field: 'hidden' }));
+    if (!runIds || !runIds.length || runIds.length > 200) return Promise.resolve(invalid({ field: 'runIds' }));
+    const seen = Object.create(null);
+    for (let i = 0; i < runIds.length; i++) {
+      const id = runIds[i];
+      if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+        return Promise.resolve(invalid({ field: 'runIds[' + i + ']' }));
+      }
+      if (seen[id]) return Promise.resolve(invalid({ field: 'runIds[' + i + ']' }));
+      seen[id] = true;
+    }
+    const targets = [];
+    for (let i = 0; i < runIds.length; i++) {
+      const target = runs.find(function (r) { return r.runId === runIds[i]; });
+      if (!target) {
+        return Promise.resolve({ status: 404, body: { error: { code: 'not_found', message: '运行不存在', details: { id: runIds[i] } } } });
+      }
+      targets.push(target);
+    }
+    const injected = targets.find(function (r) { return r.visibilityError; });
+    if (injected) {
+      const failure = injected.visibilityError;
+      delete injected.visibilityError;
+      return Promise.resolve(failure);
+    }
+    if (hidden) {
+      const notDone = targets.find(function (r) { return r.state !== 'done'; });
+      if (notDone) {
+        return Promise.resolve({
+          status: 409,
+          body: { error: { code: 'invalid_state', message: '运行尚未结束，不能隐藏', details: { reason: 'run_not_done', id: notDone.runId } } }
+        });
+      }
+    }
+    let updated = 0;
+    targets.forEach(function (r) {
+      if (Boolean(r.hidden) !== hidden) {
+        r.hidden = hidden;
+        updated++;
+      }
+    });
+    return Promise.resolve({ status: 200, body: { hidden: hidden, updated: updated } });
+  }
+
   function runResource(parts, method, body, headers, query) {
     var id = parts[1];
     if (method === 'GET' && parts.length === 1) {
       var items = runs.slice();
-      if (query.state) items = items.filter(function (r) { return r.state === query.state; });
+      var states = Array.isArray(query.state) ? query.state : (query.state ? [query.state] : []);
+      if (states.length) items = items.filter(function (r) { return states.indexOf(r.state) >= 0; });
       if (query.workflowId) items = items.filter(function (r) { return r.workflowId === query.workflowId; });
+      var visibility = query.hidden || 'visible';
+      if (visibility !== 'all') {
+        var wantHidden = visibility === 'true' || visibility === 'hidden';
+        items = items.filter(function (r) { return Boolean(r.hidden) === wantHidden; });
+      }
       items.sort(function (a, b) { return Date.parse(b.createdAt) - Date.parse(a.createdAt); });
       var limit = Math.max(1, Math.min(200, Number(query.limit) || 50));
       var offset = Math.max(0, Number(query.offset) || 0);
       return Promise.resolve({ status: 200, body: { items: items.slice(offset, offset + limit).map(runSummary), total: items.length, limit: limit, offset: offset } });
     }
+    if (method === 'PATCH' && parts.length === 1) return setVisibilityResult(body);
     var run = runs.find(function (r) { return r.runId === id; });
     if (!run) return Promise.resolve(runNotFound());
     if (method === 'GET' && parts[2] === 'inputs') {

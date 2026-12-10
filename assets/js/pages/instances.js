@@ -14,6 +14,7 @@ import {
   createRunData,
   errorText,
   uploadErrorText,
+  visibilityErrorText,
   durationMs,
   RUN_STATE,
   RUN_OUTCOME,
@@ -55,6 +56,9 @@ const state = {
   loading: true,
   error: null,
   now: Date.now(),
+  showHidden: DF.qs('hidden') === '1',
+  selected: new Set(),
+  busy: false,
   editor: null,
   wsPickerDispose: null,
   launchView: null
@@ -63,6 +67,24 @@ const state = {
 function currentTab() {
   const t = DF.qs('tab');
   return TABS.indexOf(t) >= 0 ? t : '全部';
+}
+
+/** 只有已结束且当前未隐藏的运行可以隐藏；隐藏行只能取消隐藏。 */
+function isSelectable(run) {
+  return run.state === 'done' && !run.hidden;
+}
+
+/** 列表 URL 状态：切换 Tab 或可见性时保留另一个筛选条件。 */
+function pageUrl(patch) {
+  patch = patch || {};
+  const q = new URLSearchParams();
+  const tab = patch.tab !== undefined ? patch.tab : currentTab();
+  if (tab !== '全部') q.set('tab', tab);
+  const wfId = DF.qs('wfId');
+  if (wfId) q.set('wfId', wfId);
+  if (patch.hidden !== undefined ? patch.hidden : state.showHidden) q.set('hidden', '1');
+  const text = q.toString();
+  return 'instances.html' + (text ? '?' + text : '');
 }
 
 function shortId(id) {
@@ -125,11 +147,16 @@ function stateTag(run) {
 async function load() {
   state.loading = true;
   state.error = null;
+  state.selected.clear();
   render();
   const wfId = DF.qs('wfId');
   try {
     const [page, wfPage] = await Promise.all([
-      runs.list({ limit: 200, workflowId: wfId || undefined }),
+      runs.list({
+        limit: 200,
+        workflowId: wfId || undefined,
+        hidden: state.showHidden ? 'all' : undefined
+      }),
       workflows.list({ limit: 200 })
     ]);
     state.runs = page.items || [];
@@ -169,13 +196,24 @@ function render() {
   const tab = currentTab();
   const wfId = DF.qs('wfId');
   const list = state.runs.filter(function (r) { return inTab(r, tab); });
+  const selectable = list.filter(isSelectable);
+  const selectedCount = state.selected.size;
   body.innerHTML =
     DF.tabsHtml(TABS.map(function (t) { return { k: t, label: t, count: countOf(t) || null }; }), tab, 'data-t', 'id="in-tabs"') +
     (wfId ? '<div class="notice" style="margin-bottom:10px">正在筛选工作流「' + esc(wfNameById(wfId)) +
       '」的实例 <a href="instances.html" style="margin-left:8px">清除筛选</a></div>' : '') +
+    '<div class="in-toolbar">' +
+      '<label class="in-toggle"><input type="checkbox" id="in-show-hidden"' + (state.showHidden ? ' checked' : '') +
+        '> 显示已隐藏</label>' +
+      '<button class="btn sm primary" id="in-hide-selected" style="' + (selectedCount ? '' : 'display:none') + '">' +
+        icon('x', 12) + '<span id="in-hide-label">隐藏所选（' + selectedCount + '）</span></button>' +
+    '</div>' +
     DF.table(
-      ['运行', '工作流 / 版本', '执行节点', '当前节点', '状态', '耗时', '开始时间', '操作'],
-      list.length ? list.map(rowHTML) : ['<tr><td colspan="8"><div class="empty"><div class="e-ic">🗂</div>' +
+      [
+        { t: '<input type="checkbox" id="in-check-all" aria-label="全选可隐藏的运行">', s: 'class="in-check"' },
+        '运行', '工作流 / 版本', '执行节点', '当前节点', '状态', '耗时', '开始时间', '操作'
+      ],
+      list.length ? list.map(rowHTML) : ['<tr><td colspan="9"><div class="empty"><div class="e-ic">🗂</div>' +
         (state.runs.length ? '暂无该状态下的运行' : '还没有运行记录') +
         '<br><span class="sub">可从右上角「发起运行」启动一个工作流</span></div></td></tr>'],
       { wrapCls: 'in-list' }
@@ -184,30 +222,76 @@ function render() {
   document.getElementById('in-tabs').onclick = function (e) {
     const t = e.target.closest('.tab');
     if (!t) return;
-    location.href = 'instances.html?tab=' + encodeURIComponent(t.dataset.t);
+    location.href = pageUrl({ tab: t.dataset.t });
   };
+  document.getElementById('in-show-hidden').onchange = function (e) {
+    location.href = pageUrl({ hidden: e.target.checked });
+  };
+  const checkAll = document.getElementById('in-check-all');
+  checkAll.disabled = selectable.length === 0;
+  checkAll.checked = selectable.length > 0 && selectable.every(function (r) { return state.selected.has(r.runId); });
+  checkAll.indeterminate = selectedCount > 0 && !checkAll.checked;
+  checkAll.onchange = function () {
+    state.selected.clear();
+    body.querySelectorAll('.in-row-check').forEach(function (cb) {
+      cb.checked = checkAll.checked;
+      if (checkAll.checked) state.selected.add(cb.dataset.check);
+    });
+    updateSelectionUI();
+  };
+  body.querySelectorAll('.in-row-check').forEach(function (cb) {
+    cb.onchange = function () {
+      if (cb.checked) state.selected.add(cb.dataset.check);
+      else state.selected.delete(cb.dataset.check);
+      updateSelectionUI();
+    };
+  });
+  document.getElementById('in-hide-selected').onclick = hideSelected;
   body.querySelectorAll('[data-act]').forEach(function (btn) {
     btn.onclick = function () { doAction(btn.dataset.act, btn.dataset.id); };
   });
+}
+
+/** 勾选态只改工具栏与全选框，不重绘表格，避免翻动已加载页面时丢焦点。 */
+function updateSelectionUI() {
+  const count = state.selected.size;
+  const btn = document.getElementById('in-hide-selected');
+  const label = document.getElementById('in-hide-label');
+  if (btn) btn.style.display = count ? '' : 'none';
+  if (label) label.textContent = '隐藏所选（' + count + '）';
+  const checkAll = document.getElementById('in-check-all');
+  if (!checkAll) return;
+  const boxes = Array.prototype.slice.call(document.querySelectorAll('.in-row-check'));
+  checkAll.disabled = boxes.length === 0;
+  checkAll.checked = boxes.length > 0 && boxes.every(function (cb) { return cb.checked; });
+  checkAll.indeterminate = !checkAll.checked && boxes.some(function (cb) { return cb.checked; });
 }
 
 function rowHTML(run) {
   const active = ACTIVE_STATES.indexOf(run.state) >= 0;
   const confirmable = run.state === 'waiting_confirm';
   const resumable = run.state === 'waiting_resume';
+  const canHide = isSelectable(run);
   let act = '<button class="btn sm" data-act="view" data-id="' + esc(run.runId) + '">详情</button>';
   if (confirmable) act += '<button class="btn sm" data-act="view" data-id="' + esc(run.runId) + '">' + icon('warn', 12) + '去确认</button>';
   if (resumable) act += '<button class="btn sm" data-act="view" data-id="' + esc(run.runId) + '">' + icon('play', 12) + '去继续</button>';
   if (active) act += '<button class="btn sm danger" data-act="stop" data-id="' + esc(run.runId) + '">' + icon('stop', 12) + '终止</button>';
+  if (canHide) act += '<button class="btn sm" data-act="hide" data-id="' + esc(run.runId) + '">隐藏</button>';
+  if (run.hidden) act += '<button class="btn sm" data-act="unhide" data-id="' + esc(run.runId) + '">取消隐藏</button>';
   const archive = run.archiveState && run.archiveState !== 'none'
     ? '<div class="sub">' + esc(ARCHIVE_STATE[run.archiveState] || run.archiveState) + '</div>' : '';
-  return '<tr' + (confirmable ? ' class="row-warn"' : '') + '>' +
+  const hiddenTag = run.hidden ? tag('已隐藏', 'gray') : '';
+  return '<tr data-run="' + esc(run.runId) + '"' + (confirmable ? ' class="row-warn"' : '') + '>' +
+    '<td class="in-check">' + (canHide
+      ? '<input type="checkbox" class="in-row-check" data-check="' + esc(run.runId) + '" aria-label="选择运行 ' +
+        esc(shortId(run.runId)) + '"' + (state.selected.has(run.runId) ? ' checked' : '') + '>'
+      : '') + '</td>' +
     '<td><a class="rowlink" data-act="view" data-id="' + esc(run.runId) + '" href="javascript:void(0)" title="' + esc(run.runId) + '">' + esc(shortId(run.runId)) + '</a></td>' +
     '<td>' + esc(wfLabel(run)) + '<div class="sub">r' + esc(run.workflowRevision) + '</div></td>' +
     '<td>' + (run.clientId ? '<span class="mono">' + esc(run.clientId) + '</span>' : '<span class="sub">—</span>') + '</td>' +
     '<td>' + (run.currentNodeId ? '<span class="mono">' + esc(run.currentNodeId) + '</span>' : '<span class="sub">—</span>') +
       (confirmable ? '<div class="sub">等待人工确认</div>' : resumable ? '<div class="sub">超时，等待继续</div>' : '') + '</td>' +
-    '<td>' + stateTag(run) + archive + '</td>' +
+    '<td>' + stateTag(run) + hiddenTag + archive + '</td>' +
     '<td>' + esc(fmtDuration(run)) + '</td>' +
     '<td class="sub">' + esc(fmtTime(run.startedAt)) + '</td>' +
     '<td style="white-space:nowrap">' + act + '</td></tr>';
@@ -218,6 +302,45 @@ function rowHTML(run) {
 function doAction(act, id) {
   if (act === 'view') { location.href = 'instance-detail.html?id=' + encodeURIComponent(id); return; }
   if (act === 'stop') stopRun(id);
+  if (act === 'hide') hideRun(id);
+  if (act === 'unhide') setVisibility([id], false);
+}
+
+/** 单条与批量共用的可见性提交：成功后重拉当前列表与 Tab 计数，失败提示后同样刷新。 */
+function setVisibility(ids, hidden) {
+  if (state.busy || !ids.length) return;
+  state.busy = true;
+  runs.setVisibility(ids, hidden).then(function () {
+    DF.toast((hidden ? '已隐藏 ' : '已取消隐藏 ') + ids.length + ' 条', 'ok');
+    return load();
+  }).catch(function (err) {
+    DF.toast(visibilityErrorText(err), 'err');
+    return load();
+  }).finally(function () {
+    state.busy = false;
+  });
+}
+
+function hideRun(id) {
+  DF.modal.confirm({
+    title: '隐藏运行',
+    html: '隐藏后默认列表不再显示该运行；可在「显示已隐藏」中找回。<br><b>不会删除运行、日志或归档。</b>',
+    okText: '隐藏'
+  }).then(function (ok) {
+    if (ok) setVisibility([id], true);
+  });
+}
+
+function hideSelected() {
+  const ids = Array.from(state.selected);
+  if (!ids.length) return;
+  DF.modal.confirm({
+    title: '隐藏所选运行',
+    html: '将隐藏选中的 ' + ids.length + ' 个已结束运行；可在「显示已隐藏」中找回。<br><b>不会删除运行、日志或归档。</b>',
+    okText: '隐藏 ' + ids.length + ' 条'
+  }).then(function (ok) {
+    if (ok) setVisibility(ids, true);
+  });
 }
 
 function stopRun(id) {

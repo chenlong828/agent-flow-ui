@@ -180,7 +180,8 @@ function shellOptions(run, active) {
     breadcrumb: [{ label: '运行与运营' }, { label: '运行实例', href: 'instances.html' }, { label: shortId(run.runId) }],
     title: shortId(run.runId) + ' · ' + wfName + ' r' + run.workflowRevision,
     subtitle: '执行节点 ' + (run.clientId || '—') + ' · 工作区 ' + (run.workspacePath || '—') +
-      (run.archiveState && run.archiveState !== 'none' ? ' · ' + (ARCHIVE_STATE[run.archiveState] || run.archiveState) : ''),
+      (run.archiveState && run.archiveState !== 'none' ? ' · ' + (ARCHIVE_STATE[run.archiveState] || run.archiveState) : '') +
+      (run.hidden ? ' · 已隐藏' : ''),
     actions: headerActions(run, active)
   };
 }

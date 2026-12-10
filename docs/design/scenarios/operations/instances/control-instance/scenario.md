@@ -9,7 +9,7 @@ updated: 2026-12-10
 
 # SCN-0004 运行实例监控与发起运行（B4 live）
 
-> 需求：`REQ-0019`（取代 `REQ-0004`）；节点详情交互调整见 `REQ-0020`；多轮历史查看见 `REQ-0021`；发起运行的工作区路径历史见 `REQ-0024`；超时节点继续执行见 `REQ-0025`；资产删除后的运行快照见 `REQ-0027`；发起运行记住最近选择见 `REQ-0035`。
+> 需求：`REQ-0019`（取代 `REQ-0004`）；节点详情交互调整见 `REQ-0020`；多轮历史查看见 `REQ-0021`；发起运行的工作区路径历史见 `REQ-0024`；超时节点继续执行见 `REQ-0025`；资产删除后的运行快照见 `REQ-0027`；发起运行记住最近选择见 `REQ-0035`；隐藏已结束运行见 `REQ-0036`。
 
 ## 入口
 
@@ -26,19 +26,20 @@ updated: 2026-12-10
 5. 终止：二次确认后 `POST /runs/{id}/cancel`，成功刷新；终态 run 不再显示终止。
 6. 超时继续：`GET /runs/{id}` 返回 `state=waiting_resume` 且当前节点为 `waiting_resume` 时，轨迹上方显示等待横幅（节点名、`error.code`/`error.message`、原任务原会话提示、工作区占用提示、「继续执行」「取消运行」），画布当前节点用 amber 等待继续态；双击该节点，最新轮弹层出现同款等待卡与继续按钮，非等待节点与历史轮不出现。点击继续后按钮禁用并显示「正在继续…」，调用 `POST /runs/{id}/nodes/{nodeId}/resume`（无请求体），请求期间不重复提交；`200` 后用响应 `RunDetail` 或重新拉取更新页面，run 回到 `running`、节点回到 `dispatched`、等待横幅与等待卡消失，提示「已提交，等待客户端执行」，同一 `taskId` 保留；`409` 按 `details.reason` 提示并刷新，`503`/网络错误保留按钮可重试，`404` 提示并返回列表。等待期「取消运行」沿用取消端点。
 7. 资产删除兼容：工作流/专家/Harness 的删除确认框都说明未结束的运行会阻止删除；删除只被终态 run 引用的资产成功后，历史运行仍可用 `RunDetail.graph` 与 `workflowName` 打开；删除被活跃 run 引用的资产返回 409 `referenced`，前端按 `details.references` 中 `type="run"` 提示「有未结束的运行」并保留当前列表/对话框，不自动取消运行。
+8. 隐藏已结束运行：默认列表请求不传 `hidden`，只显示未隐藏运行；对 `done && hidden=false` 行显示「隐藏」并二次确认，确认后提交 `PATCH /api/v1/runs {runIds:[id], hidden:true}`，成功后重新拉当前列表与 Tab 计数，行从默认列表消失。勾选若干终态行后工具栏出现「隐藏所选（N）」，一次提交 `{runIds, hidden:true}`；勾选集合只含 `done && !hidden` 行，刷新、切 Tab、切换可见性后清空。打开「显示已隐藏」后请求带 `hidden=all`，已隐藏行显示「已隐藏」标签，操作列变为「取消隐藏」，提交 `hidden:false` 后仍留在当前列表并去掉标签；详情页副标题显示「已隐藏」。Tab 与显隐开关写入 URL 并互相保留筛选条件。
 
-失败路径：损坏或版本不符的路径历史按空历史处理，其他 `clientId` 的历史不得进入当前下拉，删除历史不得改写输入框；工作流/意图偏好损坏或版本不符时回落到接口原顺序与未勾选空正文，不得阻塞发起；未勾选「记录本次启动意图」时不得保存本次意图正文；未双击节点不出现节点详情；历史轮次不出现人工确认入口；取消终止确认不改状态；驳回未填意见被前端拦住；非 `waiting_confirm` 节点不出现确认卡片；非 `waiting_resume` 节点不出现继续入口；续跑 `409` 按 reason 提示并保留等待态、不伪造成功，`503` 保留按钮；`run_not_found` 显示「运行不存在或已删除」且不回落夹具；发起运行缺 Harness/路径/意图时前端不提交；有 `run.graph` 时不得再请求 `GET /workflows/{id}`；`run.graph` 与回退工作流都没有时显示无图占位而不是整页错误；专家已删除时不得显示裸 UUID；删除 409 含 run 时必须提示「有未结束的运行」且不删除。
+失败路径：损坏或版本不符的路径历史按空历史处理，其他 `clientId` 的历史不得进入当前下拉，删除历史不得改写输入框；工作流/意图偏好损坏或版本不符时回落到接口原顺序与未勾选空正文，不得阻塞发起；未勾选「记录本次启动意图」时不得保存本次意图正文；未双击节点不出现节点详情；历史轮次不出现人工确认入口；取消终止确认不改状态；驳回未填意见被前端拦住；非 `waiting_confirm` 节点不出现确认卡片；非 `waiting_resume` 节点不出现继续入口；续跑 `409` 按 reason 提示并保留等待态、不伪造成功，`503` 保留按钮；`run_not_found` 显示「运行不存在或已删除」且不回落夹具；发起运行缺 Harness/路径/意图时前端不提交；有 `run.graph` 时不得再请求 `GET /workflows/{id}`；`run.graph` 与回退工作流都没有时显示无图占位而不是整页错误；专家已删除时不得显示裸 UUID；删除 409 含 run 时必须提示「有未结束的运行」且不删除；非终态运行不得出现隐藏入口或勾选框；隐藏 `409 run_not_done` 提示「运行尚未结束，不能隐藏」并刷新列表、不自动重试，`404` 提示「运行不存在或已被清理」并刷新；隐藏失败不得把行从列表移除。
 
 ## 不可变引用
 
-- B4 `RunSummary` / `RunDetail` / `RunNodeView` 字段与状态闭集（`CMP-run-data` §2）；资产删除场景额外依赖 `RunSummary.workflowName`/`harnessName`、`RunDetail.graph`、`RunNodeView.expertName` 与删除 409 `details.references` 的 `type="run"`。
+- B4 `RunSummary` / `RunDetail` / `RunNodeView` 字段与状态闭集（`CMP-run-data` §2）；资产删除场景额外依赖 `RunSummary.workflowName`/`harnessName`、`RunDetail.graph`、`RunNodeView.expertName` 与删除 409 `details.references` 的 `type="run"`；隐藏场景额外依赖 `RunSummary`/`RunDetail.hidden` 与 `PATCH /api/v1/runs {runIds, hidden}`（400/404/409 错误体）。
 - API-42–API-47 的路径、错误码与 `If-Match` 无关（运行编排不使用 revision 头）；API-54 `resumeRunNode` 无请求体，成功返回 `RunDetail`，`409 invalid_state` 的 `details.reason` 用于区分续跑失败原因。图片初始资料的 `API-55`–`API-58` 由 `SCN-0024` 引用，本场景只在无图启动时不带 `inputs`。
 - `DF.renderShell`、`DF.modal`、`DF.tag`、`DF.fmtDur`、`DF.fmtClock` 的展示语义。
 - Milkdown 适配层 `shared/markdown-editor.js` 的 `mountMarkdown/destroyMarkdown`。
 
 ## 测试
 
-执行层：Playwright WebKit + 本地静态 HTTP + fake B1/B3（运行接口由 `tools/fake-b1.js` 的 run 夹具提供，工作流由 `tools/fake-b3.js` 提供；多轮夹具由 `addRunFixture` 注入并配套自定义工作流图）。逻辑层：`node --test tests/shared`（偏好键的校验、排序、封顶与损坏回落）。可执行：`node tools/verify-m1-scenarios.js SCN-0004`。最近一次执行：2026-12-10，18/18 通过；`tests/shared` 新增 8 条通过。
+执行层：Playwright WebKit + 本地静态 HTTP + fake B1/B3（运行接口由 `tools/fake-b1.js` 的 run 夹具提供，工作流由 `tools/fake-b3.js` 提供；多轮夹具与隐藏/409 夹具由 `addRunFixture` 注入并配套自定义工作流图）。逻辑层：`node --test tests/shared`（偏好键的校验、排序、封顶与损坏回落；`setVisibility` 的 PATCH 请求体与可见性错误文案）。可执行：`node tools/verify-m1-scenarios.js SCN-0004`。最近一次执行：2026-12-10，22/22 通过；`tests/shared` 38/38 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
@@ -60,3 +61,7 @@ updated: 2026-12-10
 | SCN-0004-T16 | 反 | 删除工作流/专家返回 409 `referenced` 且 `details.references` 含 `type="run"` 时，提示「有未结束的运行」，列表/对话框保留，不自动取消运行 | `tools/verify-m1-scenarios.js#scn0004T16` |
 | SCN-0004-T17 | 正 | 预置最近工作流、工作区路径与已勾选意图：打开弹窗默认选中并置顶最近工作流、路径带出最近一条、意图回填且勾选保持；改选另一工作流/路径并勾选提交后，三个键均置顶/更新；重新打开弹窗再次带出最新值 | `tools/verify-m1-scenarios.js#scn0004T17` |
 | SCN-0004-T18 | 反 | 三个偏好键为损坏 JSON/版本不符时，默认工作流保持接口原顺序、路径为空、意图未勾选且正文为空；仍可正常提交；未勾选时不写入本次意图正文 | `tools/verify-m1-scenarios.js#scn0004T18` |
+| SCN-0004-T19 | 正 | 对已结束行点「隐藏」，确认框说明「不会删除运行/日志/归档」，只提交 `{runIds:[id], hidden:true}`；成功后默认列表少一行、全部与已结束 Tab 计数同步减少，提示「已隐藏 1 条」 | `tools/verify-m1-scenarios.js#scn0004T19` |
+| SCN-0004-T20 | 正 | 默认列表不出现已隐藏运行；打开「显示已隐藏」后 URL 带 `hidden=1`、行数恢复，已隐藏行显示「已隐藏」标签且没有隐藏入口/勾选框；点「取消隐藏」只提交 `hidden:false`，行保留且标签消失，恢复勾选框 | `tools/verify-m1-scenarios.js#scn0004T20` |
+| SCN-0004-T21 | 正 | 全选只覆盖 2 条已结束且未隐藏的行；逐条勾选后出现「隐藏所选（2）」，确认后一次提交两个 `runId` 与 `hidden:true`；成功后剩 3 行、全部计数为 3、勾选清空且按钮收起 | `tools/verify-m1-scenarios.js#scn0004T21` |
+| SCN-0004-T22 | 反 | 非终态行没有隐藏按钮也没有勾选框；对已结束行提交时后端返回 409 `run_not_done`，toast 提示「运行尚未结束，不能隐藏」，只发一次请求、不自动重试，刷新后列表仍为 6 行且不出现「已隐藏」标签 | `tools/verify-m1-scenarios.js#scn0004T22` |

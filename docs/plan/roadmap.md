@@ -37,6 +37,7 @@ updated: 2026-12-10
 | M24 | 发起运行图片初始资料（提交时上传）：本地暂存/校验、提交时上传绑定、失败回滚、详情缩略图 | 已完成（2026-11-19；SCN-0024 6/6、SCN-0004 16/16、`npm run test:gate` 通过） | `REQ-0029` / `SCN-0024` / `history/works/2026-11-19-run-start-images/` |
 | M25 | 专家管理按工作流整体导入/导出：接 `API-59`/`API-60`，一次一条工作流导出专家与 Skill 包，导入后留在本页展示结果；BFF 导入上限 512 MiB 文件 | 已完成（2026-12-08；SCN-0027 5/5、SCN-0026 5/5、gate 通过、真实 3101 导出 38 KB zip） | `REQ-0033` / `SCN-0027` / `history/works/2026-12-08-expert-bundle/` |
 | M26 | 发起运行记住最近选择：工作流按最近使用排序并默认选中、工作区路径默认带出最近一条、启动意图可勾选记录并回填；三键存 localStorage | 已完成（2026-12-10；SCN-0004 18/18、`tests/shared` 8/8） | `REQ-0035` / `SCN-0004` |
+| M27 | 运行实例隐藏已结束运行：单条/批量隐藏、「显示已隐藏」与取消隐藏、详情「已隐藏」标签；隐藏只改可见性 | 已完成（2026-12-10；SCN-0004 22/22、`tests/shared` 38/38） | `REQ-0036` / `SCN-0004` / `history/works/2026-12-10-run-visibility/` |
 
 > **M1 追溯与验收（2026-10-23 用户要求）**：10 个页面组件已补 `REQ-0002..0011` + M1 场景，组件 frontmatter 反查、`check-docs` 强制。`tools/verify-m1-scenarios.js` 覆盖 10 场景 × 3 正 1 反，40/40 通过；SCN 转 `verified`、REQ 转 `delivered`，R7/R10 关闭。详见 `history/works/2026-10-23-m1-scenario-verification/result.md`。
 

@@ -105,6 +105,15 @@ function cancel(id) {
   });
 }
 
+/** 批量修改列表可见性：hidden=true 只允许终态运行；单条也走同一端点（数组长度 1）。 */
+function setVisibility(runIds, hidden) {
+  return request({
+    method: 'PATCH',
+    path: BASE + '/runs',
+    body: { runIds: runIds, hidden: hidden }
+  });
+}
+
 /* ---------------- 初始资料（图片） ---------------- */
 
 function parseJson(text) {
@@ -280,6 +289,7 @@ export function createRunData() {
     get: get,
     start: start,
     cancel: cancel,
+    setVisibility: setVisibility,
     decide: decide,
     resumeNode: resumeNode,
     uploadInput: uploadInput,
@@ -356,6 +366,20 @@ export function decisionErrorText(err) {
   if (err.status === 400) return '决策参数不合法，请修正后重试';
   if (err.status === 404) return '运行或节点已不存在';
   if (err.status === 409) return '该确认已被处理或状态已变化，已刷新';
+  if (err.status === 503) return '服务暂不可用，请稍后重试';
+  return errorText(err);
+}
+
+/** 可见性修改的错误文案；409 只有 run_not_done 细分，页面刷新列表后由用户决定是否重试。 */
+export function visibilityErrorText(err) {
+  if (!err) return '未知错误';
+  if (err.status === 400) return '隐藏参数不合法，请刷新后重试';
+  if (err.status === 404) return '运行不存在或已被清理';
+  if (err.status === 409) {
+    const reason = err.details && err.details.reason;
+    if (reason === 'run_not_done') return '运行尚未结束，不能隐藏';
+    return '当前状态不允许修改可见性，已刷新';
+  }
   if (err.status === 503) return '服务暂不可用，请稍后重试';
   return errorText(err);
 }

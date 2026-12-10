@@ -13,8 +13,8 @@ updated: 2026-12-10
 ## 统计
 
 - 场景：25
-- 文档用例：140
-- Playwright runner：104
+- 文档用例：144
+- Playwright runner：108
 - 其他执行层：36（引擎 / BFF / 真实 B1）
 
 ## 清单
