@@ -38,6 +38,12 @@ function isMarkdown(file) {
   return /\.(md|markdown|mdx)$/i.test(file.name || file.path || '');
 }
 
+/** 只有可读文本/Markdown 能进入全窗口阅读；二进制、超大与无内容不显示入口。 */
+function hasPreviewContent(file) {
+  return !!file && file.content !== null && file.content !== undefined &&
+    file.reason !== 'binary' && file.reason !== 'too_large';
+}
+
 function shellHTML() {
   return '<div class="rf">' +
     '<div class="rf-bar">' +
@@ -47,7 +53,10 @@ function shellHTML() {
         }).join('') +
       '</div>' +
       '<div class="rf-crumbs"></div>' +
+      '<button type="button" class="btn sm rf-reader-open" data-act="reader" title="覆盖整个浏览器窗口阅读" style="display:none">全屏阅读</button>' +
+      '<button type="button" class="btn sm rf-reader-only" data-act="toggle-list" aria-pressed="false">折叠文件列表</button>' +
       '<button type="button" class="btn sm" data-act="refresh" title="刷新当前目录">' + icon('refresh', 12) + '刷新</button>' +
+      '<button type="button" class="btn sm rf-reader-only" data-act="exit-reader">退出全屏</button>' +
     '</div>' +
     '<div class="rf-abs" data-role="abs"></div>' +
     '<div class="rf-main"><div class="rf-list"></div><div class="rf-preview"></div></div>' +
@@ -71,15 +80,21 @@ function createContext(container, opts) {
     controller: null,
     seq: 0,
     unmounted: false,
-    restoreSelected: opts.selectedPath || null
+    restoreSelected: opts.selectedPath || null,
+    fullMode: false,
+    readerListCollapsed: false,
+    readerKeyHandler: null,
+    prevBodyOverflow: ''
   };
   container.innerHTML = shellHTML();
   return {
     container: container,
     data: opts.data || createRunData(),
     runId: opts.runId,
+    onFullModeChange: typeof opts.onFullModeChange === 'function' ? opts.onFullModeChange : null,
     state: state,
     els: {
+      rf: container.querySelector('.rf'),
       roots: container.querySelector('.rf-roots'),
       crumbs: container.querySelector('.rf-crumbs'),
       list: container.querySelector('.rf-list'),
@@ -216,6 +231,70 @@ function absPathOf(ctx) {
   return cleanBase + (rel ? '/' + rel : '');
 }
 
+/* ---------------- 全窗口阅读 ----------------
+ * 宿主弹层由页面通过 onFullModeChange 切换 100% 视口；本视图只加 in-reader，
+ * 保留同一份 DOM/请求/选中状态，滚动位置按比例往返。 */
+
+function previewRatio(el) {
+  const max = el.scrollHeight - el.clientHeight;
+  return max > 0 ? el.scrollTop / max : 0;
+}
+
+function restorePreviewRatio(el, ratio) {
+  const max = el.scrollHeight - el.clientHeight;
+  el.scrollTop = max > 0 ? Math.round(ratio * max) : 0;
+}
+
+function setReaderListCollapsed(ctx, collapsed) {
+  ctx.state.readerListCollapsed = collapsed;
+  ctx.els.rf.classList.toggle('rf-nolist', collapsed);
+  const toggle = ctx.els.rf.querySelector('[data-act="toggle-list"]');
+  if (!toggle) return;
+  toggle.textContent = collapsed ? '展开文件列表' : '折叠文件列表';
+  toggle.setAttribute('aria-pressed', collapsed ? 'true' : 'false');
+}
+
+function enterFullMode(ctx) {
+  const state = ctx.state;
+  if (state.fullMode || !ctx.onFullModeChange || !hasPreviewContent(state.file)) return;
+  const ratio = previewRatio(ctx.els.preview);
+  state.fullMode = true;
+  ctx.onFullModeChange(true);
+  ctx.els.rf.classList.add('in-reader');
+  setReaderListCollapsed(ctx, state.readerListCollapsed);
+  state.prevBodyOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  const onKey = function (e) {
+    if (e.key !== 'Escape' || !state.fullMode) return;
+    e.preventDefault();
+    e.stopPropagation();
+    exitFullMode(ctx);
+  };
+  state.readerKeyHandler = onKey;
+  document.addEventListener('keydown', onKey, true);
+  restorePreviewRatio(ctx.els.preview, ratio);
+  const exit = ctx.els.rf.querySelector('[data-act="exit-reader"]');
+  if (exit) exit.focus();
+}
+
+function exitFullMode(ctx) {
+  const state = ctx.state;
+  if (!state.fullMode) return;
+  const ratio = previewRatio(ctx.els.preview);
+  state.fullMode = false;
+  if (state.readerKeyHandler) {
+    document.removeEventListener('keydown', state.readerKeyHandler, true);
+    state.readerKeyHandler = null;
+  }
+  if (ctx.onFullModeChange) ctx.onFullModeChange(false);
+  ctx.els.rf.classList.remove('in-reader', 'rf-nolist');
+  document.body.style.overflow = state.prevBodyOverflow || '';
+  state.prevBodyOverflow = '';
+  restorePreviewRatio(ctx.els.preview, ratio);
+  const entry = ctx.els.rf.querySelector('[data-act="reader"]');
+  if (entry) entry.focus();
+}
+
 function renderBar(ctx) {
   const state = ctx.state;
   ctx.els.roots.querySelectorAll('.rf-root').forEach(function (btn) {
@@ -294,8 +373,18 @@ function previewBody(file) {
   return '<pre class="rf-pre"><code>' + esc(file.content) + '</code></pre>';
 }
 
+/** 入口只对有内容的当前文件显示；不传宿主回调时整条能力不可用。 */
+function syncReaderEntry(ctx) {
+  const btn = ctx.els.rf.querySelector('[data-act="reader"]');
+  if (!btn) return;
+  const show = !!ctx.onFullModeChange && !ctx.state.fileLoading && !ctx.state.fileError &&
+    hasPreviewContent(ctx.state.file);
+  btn.style.display = show ? '' : 'none';
+}
+
 function renderPreview(ctx) {
   const state = ctx.state;
+  syncReaderEntry(ctx);
   if (!state.selected) {
     ctx.els.preview.innerHTML = '<div class="empty rf-empty">选择左侧文件预览（只读）</div>';
     return;
@@ -336,7 +425,13 @@ function bindEvents(ctx) {
     if (e.target.closest('[data-act="retry-file"]') && state.selected) openFile(ctx, state.selected);
   });
   ctx.els.bar.addEventListener('click', function (e) {
-    if (e.target.closest('[data-act="refresh"]')) loadDir(ctx);
+    if (e.target.closest('[data-act="reader"]')) { enterFullMode(ctx); return; }
+    if (e.target.closest('[data-act="refresh"]')) { loadDir(ctx); return; }
+    if (e.target.closest('[data-act="toggle-list"]')) {
+      setReaderListCollapsed(ctx, !state.readerListCollapsed);
+      return;
+    }
+    if (e.target.closest('[data-act="exit-reader"]')) exitFullMode(ctx);
   });
 }
 
@@ -346,6 +441,7 @@ export function mountRunFiles(container, opts) {
   loadDir(ctx);
   return {
     unmount: function () {
+      exitFullMode(ctx);
       ctx.state.unmounted = true;
       ctx.state.seq++;
       abort(ctx);

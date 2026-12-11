@@ -226,6 +226,14 @@ async function clickTab(page, tab) {
   await page.waitForTimeout(120);
 }
 
+/** 预览滚动位置比例：0=顶部，1=底部。 */
+function previewRatio(locator) {
+  return locator.evaluate(function (el) {
+    const max = el.scrollHeight - el.clientHeight;
+    return max > 0 ? el.scrollTop / max : 0;
+  });
+}
+
 /* T1：页头任务文件 + 节点四 Tab + 文件根切换/Markdown */
 async function scn0021T1(browser) {
   const ctx = await openRun(browser, RUN_WAIT);
@@ -756,6 +764,136 @@ async function scn0021T13(browser) {
   }
 }
 
+/* T14：节点文件 Tab 的全窗口阅读：100% 视口、滚动保持、列表折叠、全窗口内换文件、Esc 只退阅读层 */
+async function scn0021T14(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  try {
+    await openNode(page, 'n1');
+    await clickTab(page, 'files');
+    await page.waitForSelector('.modal-screen .rf-item');
+    await page.locator('.modal-screen .rf-item', { hasText: 'big.log' }).click();
+    await page.waitForSelector('.modal-screen .rf-pre');
+    assert.equal((await page.locator('.modal-screen .rf-reader-open').innerText()).trim(), '全屏阅读');
+    assert.equal(await page.locator('.modal-screen .rf-reader-open').isVisible(), true, '选中可读文件后入口应可见');
+
+    const preview = page.locator('.modal-screen .rf-preview');
+    await preview.evaluate(function (el) {
+      el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) * 0.6);
+    });
+    const before = await previewRatio(preview);
+    assert.ok(before > 0.5, '长文件应能滚动至 60%，实际比例 ' + before);
+
+    await page.locator('.modal-screen .rf-reader-open').click();
+    await page.waitForSelector('.modal.id-fullmode');
+    await page.waitForTimeout(260);
+    const full = await page.locator('.modal.id-fullmode').boundingBox();
+    const viewport = page.viewportSize();
+    assert.ok(full && Math.abs(full.x) <= 1 && Math.abs(full.y) <= 1, '全窗口应从视口左上开始');
+    assert.ok(full && Math.abs(full.width - viewport.width) <= 2 && Math.abs(full.height - viewport.height) <= 2,
+      '全窗口应覆盖 100% 视口，实际 ' + (full && full.width + '×' + full.height));
+    assert.equal(await page.locator('.modal-screen').count(), 1, '全窗口不应新开弹层');
+    assert.equal(await page.locator('.modal.id-fullmode #id-tabs').isVisible(), false, '节点弹层 Tab 应隐藏');
+    assert.equal(await page.locator('.modal.id-fullmode .d-foot').isVisible(), false, '节点弹层页脚应隐藏');
+    assert.equal(await page.locator('.modal.id-fullmode .rf.in-reader').count(), 1, '文件视图应进入阅读态');
+    assert.equal(await page.evaluate(function () { return document.body.style.overflow; }), 'hidden', '全窗口期间页面滚动应锁定');
+
+    const fullPreview = page.locator('.modal.id-fullmode .rf-preview');
+    const during = await previewRatio(fullPreview);
+    assert.ok(Math.abs(during - before) <= 0.05, '进入全窗口后阅读位置应保持，进入前 ' + before + ' / 进入后 ' + during);
+
+    await page.locator('.modal.id-fullmode [data-act="toggle-list"]').click();
+    assert.equal(await page.locator('.modal.id-fullmode .rf-list').isVisible(), false, '折叠后左侧列表应隐藏');
+    assert.equal((await page.locator('.modal.id-fullmode [data-act="toggle-list"]').innerText()).trim(), '展开文件列表');
+    await page.locator('.modal.id-fullmode [data-act="toggle-list"]').click();
+    assert.equal(await page.locator('.modal.id-fullmode .rf-list').isVisible(), true, '再次点击后左侧列表应恢复');
+
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(function () { return !document.querySelector('.modal.id-fullmode'); });
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.modal-screen').count(), 1, 'Esc 后节点弹层应保留');
+    assert.equal(await page.locator('.modal-screen #id-tabs').isVisible(), true, 'Esc 后节点 Tab 应恢复');
+    assert.equal(await page.locator('.modal-screen .rf.in-reader').count(), 0, 'Esc 后文件视图应退出阅读态');
+    assert.equal(await page.evaluate(function () { return document.body.style.overflow; }), '', '退出后页面滚动应恢复');
+    const after = await previewRatio(page.locator('.modal-screen .rf-preview'));
+    assert.ok(Math.abs(after - during) <= 0.05, '退出全窗口后阅读位置应保持，退出前 ' + during + ' / 退出后 ' + after);
+    assert.match(await page.locator('.modal-screen .rf-preview').innerText(), /line 200/, '退出后应仍预览 big.log');
+
+    await page.locator('.modal-screen .rf-reader-open').click();
+    await page.waitForSelector('.modal.id-fullmode');
+    await page.waitForTimeout(200);
+    await page.locator('.modal.id-fullmode .rf-item', { hasText: 'src' }).click();
+    await page.waitForSelector('.modal.id-fullmode .rf-item:has-text("index.ts")');
+    await page.locator('.modal.id-fullmode .rf-item', { hasText: 'index.ts' }).click();
+    await page.waitForSelector('.modal.id-fullmode .rf-pre');
+    assert.match(await page.locator('.modal.id-fullmode .rf-pre').innerText(), /import \{ hello \}/, '全窗口内换文件应生效');
+    assert.match(await page.locator('.modal.id-fullmode .rf-crumbs').innerText(), /src/, '全窗口内应进入 src');
+    await page.locator('.modal.id-fullmode [data-act="exit-reader"]').click();
+    await page.waitForFunction(function () { return !document.querySelector('.modal.id-fullmode'); });
+    assert.equal(await page.locator('.modal-screen .rf.in-reader').count(), 0);
+    assert.match(await page.locator('.modal-screen .rf-crumbs').innerText(), /src/, '退出后目录应保持 src');
+    assert.match(await page.locator('.modal-screen .rf-pre').innerText(), /import \{ hello \}/, '退出后选中文件应保持 index.ts');
+    assert.equal(await page.locator('.modal-screen .rf-reader-open').isVisible(), true, '退出后入口按钮应恢复');
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+/* T15：二进制/未选中无入口；页头任务文件可全窗口；不重取目录；关闭弹层清理阅读态并恢复页面滚动 */
+async function scn0021T15(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  const requests = [];
+  page.on('request', function (req) { requests.push(req.url()); });
+  const listCount = function () {
+    return requests.filter(function (url) { return /\/runs\/[^/]+\/files(\?|$)/.test(url); }).length;
+  };
+  try {
+    await page.locator('#id-files').click();
+    await page.waitForSelector('.modal-screen .rf-item');
+    assert.equal(await page.locator('.modal-screen .rf-reader-open').isVisible(), false, '未选中文件不应出现入口');
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'logo.png' }).click();
+    await page.waitForSelector('.modal-screen .rf-preview .rf-empty');
+    assert.match(await page.locator('.modal-screen .rf-preview').innerText(), /二进制文件/);
+    assert.equal(await page.locator('.modal-screen .rf-reader-open').isVisible(), false, '二进制文件不应出现入口');
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'big.log' }).click();
+    await page.waitForSelector('.modal-screen .rf-note');
+    assert.equal(await page.locator('.modal-screen .rf-reader-open').isVisible(), true, '截断的文本仍可全窗口阅读');
+
+    const listBefore = listCount();
+    await page.locator('.modal-screen .rf-reader-open').click();
+    await page.waitForSelector('.modal.id-fullmode');
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.modal-screen').count(), 1, '页头任务文件仍只有一个弹层');
+    assert.equal(await page.locator('.modal.id-fullmode .d-head').isVisible(), true, '全窗口保留弹层标题与关闭');
+    const full = await page.locator('.modal.id-fullmode').boundingBox();
+    const viewport = page.viewportSize();
+    assert.ok(full && Math.abs(full.width - viewport.width) <= 2 && Math.abs(full.height - viewport.height) <= 2,
+      '页头入口同样覆盖 100% 视口，实际 ' + (full && full.width + '×' + full.height));
+
+    await page.locator('.modal.id-fullmode [data-act="exit-reader"]').click();
+    await page.waitForFunction(function () { return !document.querySelector('.modal.id-fullmode'); });
+    assert.equal(await page.locator('.modal-screen #id-files-close').isVisible(), true, '退出后页脚关闭应恢复');
+    assert.equal(listCount(), listBefore, '进出全窗口不应重取当前目录');
+
+    await page.locator('.modal-screen .rf-reader-open').click();
+    await page.waitForSelector('.modal.id-fullmode');
+    await page.waitForTimeout(200);
+    await page.locator('.modal.id-fullmode .d-head .x').click();
+    await page.waitForFunction(function () { return !document.querySelector('.modal-screen'); });
+    assert.equal(await page.locator('.modal.id-fullmode').count(), 0, '关闭弹层后不应残留全窗口');
+    assert.equal(await page.evaluate(function () { return document.body.style.overflow; }), '', '关闭弹层后页面滚动应恢复');
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
 const TESTS = [
   ['SCN-0021-T1', '正', '页头任务文件与节点四 Tab、文件根切换与 Markdown', scn0021T1],
   ['SCN-0021-T2', '正', '代码/二进制/截断、目录懒加载与跨 Tab 保持', scn0021T2],
@@ -769,7 +907,9 @@ const TESTS = [
   ['SCN-0021-T10', '正', '默认折叠的节点提示词调试：同轮多次、跨轮次与刷新', scn0021T10],
   ['SCN-0021-T11', '正', '文件视图当前目录绝对路径随根/目录切换', scn0021T11],
   ['SCN-0021-T12', '正', '执行会话概览紧凑化，宽/窄屏六项指标可见', scn0021T12],
-  ['SCN-0021-T13', '反', '提示词接口失败重试；专家删除只显示快照名', scn0021T13]
+  ['SCN-0021-T13', '反', '提示词接口失败重试；专家删除只显示快照名', scn0021T13],
+  ['SCN-0021-T14', '正', '节点文件全窗口阅读：100% 视口、滚动保持、列表折叠与 Esc 只退阅读层', scn0021T14],
+  ['SCN-0021-T15', '反', '二进制/未选中无入口；页头入口不重取目录；关闭弹层清理阅读态', scn0021T15]
 ];
 
 (async () => {

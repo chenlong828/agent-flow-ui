@@ -59,6 +59,22 @@
 .rf-md{font-size:13px;}
 .rf-note{padding:6px 10px;margin:8px 0;border:1px dashed var(--c-line-2);border-radius:6px;background:var(--c-bg);font-size:12px;color:var(--t-2);}
 .rf-empty{padding:24px 8px;}
+/* 全窗口阅读：宿主弹层铺满 100% 视口，隐藏与阅读无关的轮次/确认/Tab/页脚 */
+.modal.id-fullmode{width:100%!important;height:100%!important;max-width:none;max-height:none;border-radius:0;}
+.modal.id-fullmode #id-rounds,
+.modal.id-fullmode #id-confirm,
+.modal.id-fullmode #id-tabs,
+.modal.id-fullmode .d-foot{display:none;}
+.modal.id-fullmode .d-body{padding:0;overflow:hidden;display:flex;flex-direction:column;}
+.modal.id-fullmode .d-body > *{flex:1;min-height:0;display:flex;flex-direction:column;}
+.modal.id-fullmode #id-body{flex:1;min-height:0;max-height:none;border:none;padding:0;overflow:hidden;display:flex;flex-direction:column;}
+.modal.id-fullmode .id-panel.on{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
+.modal.id-fullmode .rf{flex:1;height:auto;min-height:0;}
+.rf-reader-open{flex:none;}
+.rf-reader-only{display:none;}
+.rf.in-reader .rf-reader-only{display:inline-flex;}
+.rf.in-reader .rf-reader-open{display:none;}
+.rf.rf-nolist .rf-list{display:none;}
 /* 执行会话视图（CMP-run-session） */
 .rs{display:flex;flex-direction:column;gap:10px;height:calc(90vh - 200px);min-height:460px;}
 .rs-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;}

@@ -573,7 +573,11 @@ function renderModalPanels(modal, host, resolved) {
         root: modal.filesState.root,
         path: modal.filesState.path,
         selectedPath: modal.filesState.selectedPath,
-        roots: runRootPaths()
+        roots: runRootPaths(),
+        onFullModeChange: function (on) {
+          const root = host.closest('.modal');
+          if (root) root.classList.toggle('id-fullmode', on);
+        }
       });
     }
   } else if (modal.filesView) {
@@ -643,7 +647,13 @@ function openRunFilesModal() {
     onMount: function (body, close) {
       const btn = body.closest('.modal').querySelector('#id-files-close');
       if (btn) btn.onclick = close;
-      box.view = mountRunFiles(body.querySelector('#id-run-files'), { runId: state.run.runId, roots: runRootPaths() });
+      box.view = mountRunFiles(body.querySelector('#id-run-files'), {
+        runId: state.run.runId,
+        roots: runRootPaths(),
+        onFullModeChange: function (on) {
+          body.closest('.modal').classList.toggle('id-fullmode', on);
+        }
+      });
     },
     onClose: function () {
       if (state.filesModal !== box) return;

@@ -235,7 +235,11 @@ for (const k of Object.keys(MOCK)) {
       return { status: 200, body: Object.assign(base, { name: 'logo.png', sizeBytes: 2048, contentType: 'image/png', language: null, content: null, truncated: false, reason: 'binary' }) };
     }
     if (path === 'big.log') {
-      return { status: 200, body: Object.assign(base, { name: 'big.log', sizeBytes: 2097152, contentType: 'text/plain; charset=utf-8', language: 'text', content: 'line 1\n', truncated: true, reason: null }) };
+      return { status: 200, body: Object.assign(base, {
+        name: 'big.log', sizeBytes: 2097152, contentType: 'text/plain; charset=utf-8', language: 'text',
+        content: Array.from({ length: 200 }, function (_, i) { return 'line ' + (i + 1) + ' · 大文件截断预览样例'; }).join('\n'),
+        truncated: true, reason: null
+      }) };
     }
     return notFound();
   }

@@ -24,7 +24,7 @@ updated: 2026-12-11
 - 依赖：`shared/http`（fetch/JSON/错误归一）；不依赖 `DF`、页面或 `MOCK`；B3 图由调用方用 `workflow/data` 与 `workflow/model` 获取/映射。
 - 冷热属性：热（运行列表/详情轮询、发起运行）；无重试、无后台任务；失败快速返回，轮询由页面控制。
 - 变化轴：B4 端点/DTO、状态闭集、错误码；端点与词表变化集中在本文件。
-- 验证入口：`node tools/verify-m1-scenarios.js SCN-0004`（Playwright，22 条）、`node tools/verify-node-observability.js`（SCN-0021，13 条）、`node --test tests/shared/run-data.test.js`（含 `setVisibility` PATCH 请求体、`hidden` 查询透传、提示词 URL 编码与可见性错误文案）、`node --test tests/shared/run-inputs.test.js`、`node tools/verify-m1-scenarios.js SCN-0024`（6 条）；真实后端只读走查 `/api/v1/runs`。
+- 验证入口：`node tools/verify-m1-scenarios.js SCN-0004`（Playwright，22 条）、`node tools/verify-node-observability.js`（SCN-0021，15 条）、`node --test tests/shared/run-data.test.js`（含 `setVisibility` PATCH 请求体、`hidden` 查询透传、提示词 URL 编码与可见性错误文案）、`node --test tests/shared/run-inputs.test.js`、`node tools/verify-m1-scenarios.js SCN-0024`（6 条）；真实后端只读走查 `/api/v1/runs`。
 - 验证计划：列表分页/过滤（含 `hidden`/`hidden=all`）；详情 DTO 字段（含 `workflowName`/`harnessName`/`graph`/`expertName`/`hidden`/`intentMarkdown`/`taskSpacePath`/`workspacePath`）与多 `visit` 节点记录；`listNodePrompts` 的 GET 路径、`runId`/`nodeId` 编码、错误透传与不缓存；start 请求体与 400/409 错误；cancel 幂等；`setVisibility` 的 PATCH 路径、`{runIds, hidden}` 请求体与 400/404/409（`run_not_done`）/503 文案；decision 的 400/404/409/503 文案与 409 刷新分支；会话日志 URL（含 `visit`）与 404；文件列表/内容、session 详情/事件、SSE/raw URL 的编码与 `visit`；观测面错误码文案。
 - 预算：源码约 8 KB；远低于 120k token。
 - 单独运行：`node tools/verify-m1-scenarios.js SCN-0004`。

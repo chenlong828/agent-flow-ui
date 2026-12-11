@@ -10,7 +10,7 @@ updated: 2026-12-11
 
 # SCN-0021 运行节点文件与执行会话审查
 
-> 需求：`REQ-0022` / `REQ-0037`；上下游契约：orchestrator `API-48`–`API-53`、`API-62`、`RunSessionRichEvent`、`RunDetail.intentMarkdown`、`RunNodePromptList`。
+> 需求：`REQ-0022` / `REQ-0037` / `REQ-0038`；上下游契约：orchestrator `API-48`–`API-53`、`API-62`、`RunSessionRichEvent`、`RunDetail.intentMarkdown`、`RunNodePromptList`。
 
 ## 入口
 
@@ -29,10 +29,10 @@ updated: 2026-12-11
 2. 双击轨迹图节点：90% 弹层出现「概要 / 专家 / 文件 / 执行会话 / 会话日志」五个 Tab；默认概要。
 3. 切到「专家」：专家卡显示当前节点绑定专家（`RunNodeView.expertName` 快照名优先，详情取 `GET /experts/{id}`）的角色、性格、职责与 Skill 装配顺序；Skill 行打开共享 Skill 面板的 `readOnly` 查看态（`DF.modal` 叠层，无编辑入口）；同一 Tab 显示 `RunDetail.intentMarkdown` 的最初请求；默认折叠的「调试 · 节点提示词」展开时懒加载 `GET /runs/{id}/nodes/{nodeId}/prompts`，按 `visit` 与下发时间展示全部 prompt（同一轮确认续跑的多条也逐条展示）。
 4. 文件 Tab 复用同一个 `CMP-run-files` 视图；根可切 `task-space`/`workspace`，面包屑可回上级；目录懒加载；文件经 `GET /runs/{id}/files/content` 预览；当前目录绝对路径随根与目录切换更新，根路径缺失时显示不可用。
-5. 文件预览：`.md`/`text/markdown` 用 `renderMarkdown`；其他文本用 `<pre>` 并显示语言标签；`reason=binary|too_large` 显示原因与大小；`truncated` 显示截断提示；`400 path_escape` 回根目录并提示；文件只读，无编辑/上传/删除入口。
+5. 文件预览：`.md`/`text/markdown` 用 `renderMarkdown`；其他文本用 `<pre>` 并显示语言标签；`reason=binary|too_large` 显示原因与大小；`truncated` 显示截断提示；`400 path_escape` 回根目录并提示；文件只读，无编辑/上传/删除入口。有可读内容的文本/Markdown 在文件工具条显示「全屏阅读」：点击后所在弹层切为 100% 视口（保留标题与右上关闭，隐藏轮次/确认卡/Tab/页脚），左侧文件列表保留且可「折叠/展开」，预览按比例保持滚动位置；全窗口内可继续切根、进目录、换文件，Esc 或「退出全屏」只退出阅读模式并回到原弹层。
 6. 切到「执行会话」：`GET /runs/{id}/nodes/{nodeId}/session?visit=<n>` 取状态、cwd、起止时间、事件数、归档状态；`GET .../session/events?visit=&limit=200` 取历史事件并按 seq 升序展示；会话仍为 `running` 时用 `EventSource` 打开 `GET .../session/events/stream?visit=`，`snapshot` 合并、`event` 追加、`heartbeat` 忽略、`end` 关闭；`session_archive_not_ready` 时 raw 只显示不可下载；归档就绪后给 `GET .../session/raw?visit=` 下载链接。概览六项（时长/事件/工具/Token/思考/归档）宽屏单行、窄屏按列换行，六项始终可见。
 7. 轮次切换：历史轮只读；执行会话按 `visit` 重新取数与建流，文件不随轮次变化；专家 Tab 不重建，调试区包含该节点全部轮次的下发。5s 轮询只刷新概要与确认卡；停留在专家/文件/执行会话 Tab 时不重建面板、不重开 EventSource，选中目录/文件与事件滚动位置保持。
-8. 关闭弹层 / 切走执行会话 Tab / 切轮次 / 页面卸载：`unmount` 关闭 EventSource、中止在飞请求、清理定时器；专家/文件视图停止后续渲染。页头「任务文件」弹层关闭同样 `unmount`。
+8. 关闭弹层 / 切走执行会话 Tab / 切轮次 / 页面卸载：`unmount` 关闭 EventSource、中止在飞请求、清理定时器；专家/文件视图停止后续渲染。文件视图在卸载前先退出全窗口阅读并恢复宿主弹层尺寸与页面滚动。页头「任务文件」弹层关闭同样 `unmount`。
 
 失败路径：
 
@@ -44,6 +44,7 @@ updated: 2026-12-11
 - `410 run_gone`：显示「运行记录已清理」，不重试。
 - `409 session_archive_not_ready`：raw 显示「归档未完成」，稍后刷新。
 - `400 path_escape`：文件视图回根目录并提示路径非法。
+- 文件为二进制/超大/无内容或尚未选中：不显示「全屏阅读」入口；宿主未提供全窗口回调时也不显示。全窗口进出只切布局，不重取目录或文件；在阅读层内按 Esc 只退出阅读模式，不关闭节点弹层。
 - 任何响应/DOM 不出现 `sessionId`/`attemptId`；页面只请求同源 3000，不直连 3100/client。
 
 ## 不可变引用
@@ -53,13 +54,14 @@ updated: 2026-12-11
 - `RunNodePromptList` 的 `visit/taskId/attempt/state/prompt/createdAt/dispatchedAt/finishedAt` 与「按 visit、同 visit 按 createdAt 升序」口径；`prompt` 为下发原文，不重新组装。
 - `RunDetail.intentMarkdown` 为启动诉求原文，与首节点 prompt 使用同一份内容。
 - `CMP-run-data` 的只读方法签名与错误归一；不缓存 run/session/prompt。
+- `CMP-run-files` 的取数、只读语义与 `getState()`；全窗口阅读不新增接口，不改变文件 DTO 与宿主 Tab 顺序。
 - `DF.modal`（`size:'screen'` 90% 弹层、`stack` 叠层）、`DF.esc/fmtBytes/fmtClock/icon/tag`、`shared/markdown.js#renderMarkdown`。
 - `CMP-skills` 的 `SKPM.open({ readOnly, stack })`；查看态不写草稿。
 - `CMP-bff` 透明转发：不改 DTO、不做缓存/重试/DTO 映射。
 
 ## 测试
 
-执行层：Playwright WebKit + 本地静态 HTTP + fake B1 文件/会话/专家/提示词夹具 + `window.EventSource` 替身（记录实例、close 与事件注入）；真实 run 走 `debug-runbook.md`。可执行：`node tools/verify-node-observability.js`。最近一次执行：2026-12-11，13/13 通过。
+执行层：Playwright WebKit + 本地静态 HTTP + fake B1 文件/会话/专家/提示词夹具 + `window.EventSource` 替身（记录实例、close 与事件注入）；真实 run 走 `debug-runbook.md`。可执行：`node tools/verify-node-observability.js`。最近一次执行：2026-12-11，15/15 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
@@ -76,3 +78,5 @@ updated: 2026-12-11
 | SCN-0021-T11 | 正 | 页头任务文件与节点文件 Tab 显示 task-space 绝对路径；进入 `src` 后追加 `/src`；切 `workspace` 后显示 `workspacePath` | `tools/verify-node-observability.js#scn0021T11` |
 | SCN-0021-T12 | 正 | 1440 宽屏概览六项单行（概览 ≤80px、事件区 ≥380px）；1024 窄屏六项仍全部可见（概览 ≤150px、事件区 ≥220px） | `tools/verify-node-observability.js#scn0021T12` |
 | SCN-0021-T13 | 反 | 提示词接口 503 显示错误与重试，重试后成功；专家详情 404 只显示快照名与「专家已删除」、不回显裸 UUID，Skill 组合不可用 | `tools/verify-node-observability.js#scn0021T13` |
+| SCN-0021-T14 | 正 | 节点文件 Tab 的全窗口阅读：100% 视口、滚动比例保持、列表折叠/展开、全窗口内换文件、Esc 只退阅读层、退出后目录与选中文件保持 | `tools/verify-node-observability.js#scn0021T14` |
+| SCN-0021-T15 | 反 | 二进制/未选中文件无入口；页头「任务文件」可全窗口且不重取目录；关闭弹层清理阅读态并恢复页面滚动 | `tools/verify-node-observability.js#scn0021T15` |
