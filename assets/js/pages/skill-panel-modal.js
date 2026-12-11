@@ -10,13 +10,24 @@ import { mountSkillPanel } from './skill-panel.js';
 
 const TITLE = 'Skill 详情';
 
+/** 查看态页脚：下载（有 skill 时）+ 关闭；readOnly 不出现编辑入口。 */
+function viewFooter(st, readOnly) {
+  return (st.skill ? '<button class="btn" id="skm-download">' + DF.icon('download', 14) + '下载</button>' : '') +
+    '<button class="btn" id="skm-close">关闭</button>' +
+    (readOnly ? '' : '<button class="btn primary" id="skm-edit">' + DF.icon('edit', 14) + '编辑</button>');
+}
+
 /**
  * 打开 Skill 弹层（查看 / 编辑 / 保存）。
- * @param {{id: string, mode?: 'view'|'edit', onSaved?: Function, onClose?: Function}} opt
+ * @param {{id: string, mode?: 'view'|'edit', readOnly?: boolean, stack?: boolean,
+ *          onSaved?: Function, onClose?: Function}} opt
+ *   readOnly：只读查看，隐藏「编辑」入口，只保留下载/关闭；运行节点弹层的 Skill 联动用。
+ *   stack：叠在已有弹层之上（默认先关旧弹层）。
  * @returns {{ close: Function, getHandle: Function }}
  */
 export function openSkillPanelModal(opt) {
   var o = opt || {};
+  var readOnly = o.readOnly === true;
   var panel = null;
   var modal = null;
   var allowClose = false;
@@ -33,11 +44,7 @@ export function openSkillPanelModal(opt) {
     if (!panel) return '<button class="btn" id="skm-close">关闭</button>';
     var st = panel.getState();
     if (st.err) return '<button class="btn" id="skm-close">关闭</button>';
-    if (st.mode === 'view') {
-      return (st.skill ? '<button class="btn" id="skm-download">' + DF.icon('download', 14) + '下载</button>' : '') +
-        '<button class="btn" id="skm-close">关闭</button>' +
-        '<button class="btn primary" id="skm-edit">' + DF.icon('edit', 14) + '编辑</button>';
-    }
+    if (readOnly || st.mode === 'view') return viewFooter(st, readOnly);
     if (discarding) {
       return '<span class="skd-dirty" style="margin-right:auto">未保存的修改</span>' +
         '<button class="btn" id="skm-keep">继续编辑</button>' +
@@ -108,6 +115,7 @@ export function openSkillPanelModal(opt) {
     width: '80vw',
     height: '90vh',
     closeOnEsc: true,
+    stack: o.stack === true,
     body: '<div id="sk-panel-root"></div>',
     footer: footerHtml(),
     beforeClose: function () {
@@ -119,7 +127,7 @@ export function openSkillPanelModal(opt) {
     onMount: function (body) {
       panel = mountSkillPanel(body.querySelector('#sk-panel-root'), {
         id: o.id,
-        mode: o.mode === 'edit' ? 'edit' : 'view',
+        mode: !readOnly && o.mode === 'edit' ? 'edit' : 'view',
         onState: onState,
         onSaved: function (skill) { if (typeof o.onSaved === 'function') o.onSaved(skill); }
       });

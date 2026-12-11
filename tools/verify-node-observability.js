@@ -19,6 +19,7 @@ const RUN_RUNNING = 'aaaaaaaa-0000-4000-8000-000000000003';
 const RUN_ERROR = 'aaaaaaaa-0000-4000-8000-0000000000f1';
 const RUN_HISTORY = 'aaaaaaaa-0000-4000-8000-000000000005';
 const RUN_MANY = 'aaaaaaaa-0000-4000-8000-000000000007';
+const RUN_PROMPT = 'aaaaaaaa-0000-4000-8000-000000000008';
 const WF = '11111111-1111-4111-8111-111111111111';
 const HISTORY_WF = '99999999-9999-4999-8999-999999999999';
 
@@ -124,11 +125,49 @@ function historyRun() {
     workspacePath: '/tmp/fake/ws-history',
     taskSpacePath: '/tmp/fake/ws-history/.agent-flow/task/' + RUN_HISTORY,
     autoConfirm: false, finalMessage: null, error: null,
+    intentMarkdown: '# 启动意图\n\n完成多轮回退演示。\n',
+    prompts: [
+      { nodeId: 'n2', visit: 1, taskId: 't-h2', attempt: 1, state: 'done', prompt: '[agent-flow工作流任务]\n第 1 轮初始下发：实现接口。', createdAt: iso(19), dispatchedAt: iso(19), finishedAt: iso(17) },
+      { nodeId: 'n2', visit: 1, taskId: 't-h2b', attempt: 1, state: 'done', prompt: '[agent-flow工作流任务]\n[人工确认]\n人的回答/意见：按最小改动继续。', createdAt: iso(18), dispatchedAt: iso(18), finishedAt: iso(17) },
+      { nodeId: 'n2', visit: 2, taskId: 't-h4', attempt: 1, state: 'dispatched', prompt: '[agent-flow工作流任务]\n[本次进入] 第 2 轮修订。', createdAt: iso(2), dispatchedAt: iso(2), finishedAt: null }
+    ],
     nodes: [
       { nodeId: 'n1', nodeType: 'start', visit: 1, state: 'succeeded', taskId: 't-h1', verdict: null, message: '流程启动', error: null, dispatchedAt: iso(20), finishedAt: iso(19) },
       { nodeId: 'n2', nodeType: 'agent', visit: 1, state: 'succeeded', taskId: 't-h2', verdict: null, message: '## 初版实现\n\n- 增加接口\n- 缺少幂等', error: null, dispatchedAt: iso(19), finishedAt: iso(17) },
       { nodeId: 'n3', nodeType: 'review', visit: 1, state: 'rejected', taskId: 't-h3', verdict: { decision: 'reject', reason: '缺少幂等处理' }, message: '## 评审不通过\n\n- 缺少幂等处理', error: null, dispatchedAt: iso(17), finishedAt: iso(16) },
       { nodeId: 'n2', nodeType: 'agent', visit: 2, state: 'dispatched', taskId: 't-h4', verdict: null, message: '## 第二轮修订\n\n- 已补充幂等键\n- 等待复审', error: null, dispatchedAt: iso(2), finishedAt: null }
+    ]
+  };
+}
+
+function promptErrorRun() {
+  const graph = JSON.parse(JSON.stringify(HISTORY_GRAPH));
+  graph.nodes.find(function (node) { return node.id === 'n2'; }).expertId = '00000000-0000-4000-8000-0000000000de';
+  return {
+    runId: RUN_PROMPT,
+    workflowId: WF,
+    workflowRevision: 1,
+    harnessId: 'h-1',
+    clientId: 'client-stub-01',
+    instanceId: 'bbbbbbbb-0000-4000-8000-000000000008',
+    state: 'running',
+    outcome: null,
+    currentNodeId: 'n2',
+    archiveState: 'none',
+    createdAt: iso(12), startedAt: iso(12), finishedAt: null,
+    workspacePath: '/tmp/fake/ws-prompt',
+    taskSpacePath: '/tmp/fake/ws-prompt/.agent-flow/task/' + RUN_PROMPT,
+    autoConfirm: false, finalMessage: null, error: null,
+    graph: graph,
+    intentMarkdown: '# 启动意图\n\n验证提示词错误态。\n',
+    promptsError: { status: 503, code: 'client_observability_unavailable', message: '执行节点观测面不可用' },
+    promptsErrorOnce: true,
+    prompts: [
+      { nodeId: 'n2', visit: 1, taskId: 't-p1', attempt: 1, state: 'done', prompt: '[agent-flow工作流任务]\n重试后成功读取的提示词。', createdAt: iso(11), dispatchedAt: iso(11), finishedAt: iso(10) }
+    ],
+    nodes: [
+      { nodeId: 'n1', nodeType: 'start', visit: 1, state: 'succeeded', taskId: 't-p0', verdict: null, message: '开始', error: null, expertName: null, dispatchedAt: iso(12), finishedAt: iso(12) },
+      { nodeId: 'n2', nodeType: 'agent', visit: 1, state: 'dispatched', taskId: 't-p1', verdict: null, message: '## 执行中', error: null, expertName: '已删除专家', dispatchedAt: iso(11), finishedAt: null }
     ]
   };
 }
@@ -200,7 +239,7 @@ async function scn0021T1(browser) {
 
     await openNode(page, 'n1');
     const tabs = await page.locator('.modal-screen #id-tabs .tab').allTextContents();
-    assert.deepEqual(tabs, ['概要', '文件', '执行会话', '会话日志']);
+    assert.deepEqual(tabs, ['概要', '专家', '文件', '执行会话', '会话日志']);
 
     await clickTab(page, 'files');
     await page.waitForSelector('.modal-screen .rf-item');
@@ -544,6 +583,179 @@ async function scn0021T8(browser) {
   }
 }
 
+
+/* T9：专家 Tab、Skill 只读面板与最初请求 */
+async function scn0021T9(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  try {
+    await openNode(page, 'n1');
+    await clickTab(page, 'expert');
+    await page.waitForSelector('.modal-screen .rx-card');
+    await page.waitForSelector('.modal-screen .rx-skill');
+
+    assert.match(await page.locator('.modal-screen .rx-card').innerText(), /需求分析专家/);
+    assert.match(await page.locator('.modal-screen .rx').innerText(), /创建 hello\.txt/);
+    const skills = await page.locator('.modal-screen .rx-skill-name').allTextContents();
+    assert.ok(skills.length >= 3, 'e1 至少装配 3 个 Skill');
+    assert.match(skills[0], /CRES 技能/);
+    assert.match(await page.locator('.modal-screen [data-role="skill-meta"]').innerText(), /按装配顺序/);
+
+    await page.locator('.modal-screen .rx-skill').first().click();
+    await page.waitForSelector('.modal:not(.modal-screen)');
+    await page.waitForSelector('.modal:not(.modal-screen) #sk-panel-root');
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('#skm-edit').count(), 0, 'readOnly 查看态不应出现编辑入口');
+    assert.equal(await page.locator('#skm-close').count(), 1);
+    assert.equal(await page.locator('.modal-screen').count(), 1, 'Skill 叠层不应关闭节点弹层');
+    assert.match(await page.locator('.modal:not(.modal-screen)').innerText(), /CRES 技能/);
+
+    await page.locator('#skm-close').click();
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator('.modal:not(.modal-screen)').count(), 0);
+    assert.equal(await page.locator('.modal-screen').count(), 1, '关闭 Skill 面板后节点弹层仍在');
+    assert.ok(await page.locator('.modal-screen #id-tabs .tab[data-t="expert"]').evaluate(function (el) {
+      return el.classList.contains('active');
+    }), '关闭 Skill 面板后应回到专家 Tab');
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+/* T10：默认折叠的节点提示词调试，同一 visit 多次下发与跨轮次 */
+async function scn0021T10(browser) {
+  const ctx = await openRun(browser, RUN_HISTORY, { fixture: historyRun(), b3: historyB3() });
+  const page = ctx.page;
+  const requests = [];
+  page.on('request', function (req) {
+    if (/\/nodes\/n2\/prompts/.test(req.url())) requests.push(req.url());
+  });
+  try {
+    await openNode(page, 'n2');
+    await clickTab(page, 'expert');
+    await page.waitForSelector('.modal-screen .rx-debug');
+    assert.equal(await page.locator('.modal-screen .rx-prompt').count(), 0, '调试区默认折叠且不预加载');
+    assert.equal(await page.locator('.modal-screen .rx-debug').evaluate(function (el) { return el.open; }), false);
+    assert.equal(requests.length, 0, '未展开调试区不应请求提示词');
+
+    await page.locator('.modal-screen .rx-debug > summary').click();
+    await page.waitForSelector('.modal-screen .rx-prompt');
+    await page.waitForFunction(function () {
+      return document.querySelectorAll('.modal-screen .rx-prompt').length === 3;
+    });
+    const headers = await page.locator('.modal-screen .rx-prompt-h b').allTextContents();
+    assert.deepEqual(headers, ['第 1 轮 · 第 1 次下发', '第 1 轮 · 第 2 次下发', '第 2 轮 · 第 1 次下发']);
+    const prompts = await page.locator('.modal-screen .rx-prompts').innerText();
+    assert.match(prompts, /初始下发/);
+    assert.match(prompts, /人工确认/);
+    assert.match(prompts, /第 2 轮修订/);
+    assert.match(await page.locator('.modal-screen [data-role="debug-meta"]').innerText(), /3 条 · 2 轮/);
+
+    await page.locator('.modal-screen [data-act="refresh-prompts"]').click();
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('.modal-screen .rx-prompt').count(), 3);
+    assert.ok(requests.length >= 2, '刷新应重新请求提示词');
+    assert.equal(await page.locator('.modal-screen').count(), 1);
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+/* T11：文件视图当前目录绝对路径 */
+async function scn0021T11(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  const taskRoot = '/tmp/fake/ws-2/.agent-flow/task/' + RUN_WAIT;
+  try {
+    await page.locator('#id-files').click();
+    await page.waitForSelector('.modal-screen .rf-abs-v');
+    assert.equal((await page.locator('.modal-screen .rf-abs-v').innerText()).trim(), taskRoot);
+    await page.locator('#id-files-close').click();
+
+    await openNode(page, 'n1');
+    await clickTab(page, 'files');
+    await page.waitForSelector('.modal-screen .rf-item');
+    assert.equal((await page.locator('.modal-screen .rf-abs-v').innerText()).trim(), taskRoot);
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'src' }).click();
+    await page.waitForSelector('.modal-screen .rf-item:has-text("index.ts")');
+    assert.equal((await page.locator('.modal-screen .rf-abs-v').innerText()).trim(), taskRoot + '/src');
+
+    await page.locator('.modal-screen .rf-root[data-root="workspace"]').click();
+    await page.waitForSelector('.modal-screen .rf-item:has-text("README.md")');
+    assert.equal((await page.locator('.modal-screen .rf-abs-v').innerText()).trim(), '/tmp/fake/ws-2');
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+/* T12：执行会话概览紧凑化，宽/窄屏六项指标仍全部可见 */
+async function scn0021T12(browser) {
+  const ctx = await openRun(browser, RUN_MANY, { fixture: manyRun() });
+  const page = ctx.page;
+  try {
+    await openNode(page, 'n2');
+    await clickTab(page, 'session');
+    await page.waitForSelector('.modal-screen .rs-stats .rs-stat');
+    assert.equal(await page.locator('.modal-screen .rs-stat').count(), 6);
+    assert.deepEqual(await page.locator('.modal-screen .rs-stat .rs-k').allTextContents(),
+      ['时长', '事件', '工具调用', 'Token', '思考 / 消息', '归档']);
+
+    const wideStats = await page.locator('.modal-screen .rs-stats').boundingBox();
+    const wideEvents = await page.locator('.modal-screen .rs-events').boundingBox();
+    assert.ok(wideStats && wideStats.height <= 80, '1440 宽屏概览高度应 <= 80px，实际 ' + (wideStats && wideStats.height));
+    assert.ok(wideEvents && wideEvents.height >= 380, '宽屏事件区高度应 >= 380px，实际 ' + (wideEvents && wideEvents.height));
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('.modal-screen .rs-stat').count(), 6);
+    const narrowStats = await page.locator('.modal-screen .rs-stats').boundingBox();
+    const narrowEvents = await page.locator('.modal-screen .rs-events').boundingBox();
+    assert.ok(narrowStats && narrowStats.height <= 150, '1024 窄屏概览最多两行，实际 ' + (narrowStats && narrowStats.height));
+    assert.ok(narrowEvents && narrowEvents.height >= 220, '窄屏事件区仍应保留 >= 220px，实际 ' + (narrowEvents && narrowEvents.height));
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+/* T13：提示词接口失败可重试；专家已删除只显示快照名，不回显裸 UUID */
+async function scn0021T13(browser) {
+  const ctx = await openRun(browser, RUN_PROMPT, { fixture: promptErrorRun() });
+  const page = ctx.page;
+  try {
+    await openNode(page, 'n2');
+    await clickTab(page, 'expert');
+    await page.waitForSelector('.modal-screen .rx-card');
+    await page.waitForTimeout(300);
+    const card = await page.locator('.modal-screen .rx-card').innerText();
+    assert.match(card, /已删除专家/);
+    assert.match(card, /专家已删除/);
+    assert.ok(!/00000000-0000-4000-8000-0000000000de/.test(card), '不应回显专家 UUID');
+    assert.match(await page.locator('.modal-screen .rx').innerText(), /Skill 组合不可用/);
+
+    await page.locator('.modal-screen .rx-debug > summary').click();
+    await page.waitForSelector('.modal-screen [data-act="retry-prompts"]');
+    assert.match(await page.locator('.modal-screen .rx-debug-body').innerText(), /观测面不可用/);
+    assert.equal(await page.locator('.modal-screen .rx-prompt').count(), 0);
+
+    await page.locator('.modal-screen [data-act="retry-prompts"]').click();
+    await page.waitForSelector('.modal-screen .rx-prompt');
+    assert.match(await page.locator('.modal-screen .rx-prompts').innerText(), /重试后成功读取的提示词/);
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
 const TESTS = [
   ['SCN-0021-T1', '正', '页头任务文件与节点四 Tab、文件根切换与 Markdown', scn0021T1],
   ['SCN-0021-T2', '正', '代码/二进制/截断、目录懒加载与跨 Tab 保持', scn0021T2],
@@ -552,7 +764,12 @@ const TESTS = [
   ['SCN-0021-T5', '反', '会话未关联与观测面不可用的错误路径、无 sessionId', scn0021T5],
   ['SCN-0021-T6', '正', '轮次切换按 visit 重载执行会话与流', scn0021T6],
   ['SCN-0021-T7', '正', '217 条事件的多选筛选、概览统计、分页与工具合并', scn0021T7],
-  ['SCN-0021-T8', '正', '过滤器偏好 localStorage 持久化与非法值回落', scn0021T8]
+  ['SCN-0021-T8', '正', '过滤器偏好 localStorage 持久化与非法值回落', scn0021T8],
+  ['SCN-0021-T9', '正', '专家 Tab、Skill 只读面板联动与最初请求', scn0021T9],
+  ['SCN-0021-T10', '正', '默认折叠的节点提示词调试：同轮多次、跨轮次与刷新', scn0021T10],
+  ['SCN-0021-T11', '正', '文件视图当前目录绝对路径随根/目录切换', scn0021T11],
+  ['SCN-0021-T12', '正', '执行会话概览紧凑化，宽/窄屏六项指标可见', scn0021T12],
+  ['SCN-0021-T13', '反', '提示词接口失败重试；专家删除只显示快照名', scn0021T13]
 ];
 
 (async () => {

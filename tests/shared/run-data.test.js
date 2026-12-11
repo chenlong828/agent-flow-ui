@@ -21,6 +21,26 @@ test('session URL 构造器编码 runId/nodeId 并带 visit', () => {
   assert.equal(raw, '/api/v1/runs/r%2F1/nodes/n%201/session/raw?visit=1');
 });
 
+test('节点提示词 URL 编码 runId/nodeId 并走 GET', async () => {
+  const original = globalThis.fetch;
+  let captured = null;
+  globalThis.fetch = async function (url, init) {
+    captured = { url: url, init: init };
+    return new Response(JSON.stringify({ runId: 'r/1', nodeId: 'n 1', items: [] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  };
+  try {
+    const page = await createRunData().listNodePrompts('r/1', 'n 1');
+    assert.equal(captured.url, '/api/v1/runs/r%2F1/nodes/n%201/prompts');
+    assert.equal(captured.init.method, 'GET');
+    assert.deepEqual(page, { runId: 'r/1', nodeId: 'n 1', items: [] });
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test('setVisibility 发 PATCH /runs 并提交 runIds 与 hidden', async () => {
   const original = globalThis.fetch;
   let captured = null;

@@ -254,6 +254,13 @@ function readFile(runId, opts) {
   });
 }
 
+function listNodePrompts(runId, nodeId) {
+  return request({
+    method: 'GET',
+    path: BASE + '/runs/' + encodeURIComponent(runId) + '/nodes/' + encodeURIComponent(nodeId) + '/prompts'
+  });
+}
+
 function getSession(runId, nodeId, opts) {
   opts = opts || {};
   return request({
@@ -299,6 +306,7 @@ export function createRunData() {
     sessionLogUrl: sessionLogUrl,
     listFiles: listFiles,
     readFile: readFile,
+    listNodePrompts: listNodePrompts,
     getSession: getSession,
     listSessionEvents: listSessionEvents,
     sessionStreamUrl: sessionStreamUrl,

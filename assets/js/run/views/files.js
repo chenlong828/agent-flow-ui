@@ -49,6 +49,7 @@ function shellHTML() {
       '<div class="rf-crumbs"></div>' +
       '<button type="button" class="btn sm" data-act="refresh" title="刷新当前目录">' + icon('refresh', 12) + '刷新</button>' +
     '</div>' +
+    '<div class="rf-abs" data-role="abs"></div>' +
     '<div class="rf-main"><div class="rf-list"></div><div class="rf-preview"></div></div>' +
   '</div>';
 }
@@ -58,6 +59,7 @@ function createContext(container, opts) {
   const state = {
     root: opts.root === 'workspace' ? 'workspace' : 'task-space',
     path: opts.path || '',
+    roots: opts.roots || null,
     entries: [],
     listing: true,
     listError: null,
@@ -82,7 +84,8 @@ function createContext(container, opts) {
       crumbs: container.querySelector('.rf-crumbs'),
       list: container.querySelector('.rf-list'),
       preview: container.querySelector('.rf-preview'),
-      bar: container.querySelector('.rf-bar')
+      bar: container.querySelector('.rf-bar'),
+      abs: container.querySelector('.rf-abs')
     }
   };
 }
@@ -203,6 +206,16 @@ async function openFile(ctx, entry) {
   renderPreview(ctx);
 }
 
+/** 当前目录绝对路径：RunDetail 提供根（taskSpacePath/workspacePath），path 是相对根。 */
+function absPathOf(ctx) {
+  const state = ctx.state;
+  const base = state.roots && state.roots[state.root];
+  if (!base) return '';
+  const cleanBase = String(base).replace(/\/+$/, '');
+  const rel = String(state.path || '').replace(/^\/+/, '');
+  return cleanBase + (rel ? '/' + rel : '');
+}
+
 function renderBar(ctx) {
   const state = ctx.state;
   ctx.els.roots.querySelectorAll('.rf-root').forEach(function (btn) {
@@ -211,16 +224,21 @@ function renderBar(ctx) {
   const parts = String(state.path || '').split('/').filter(Boolean);
   if (!parts.length) {
     ctx.els.crumbs.innerHTML = '';
-    return;
+  } else {
+    const rootLabel = (ROOTS.find(function (r) { return r.key === state.root; }) || ROOTS[0]).label;
+    let html = '<button type="button" class="rf-crumb" data-path="">' + esc(rootLabel) + '</button>';
+    let acc = '';
+    parts.forEach(function (part) {
+      acc = acc ? acc + '/' + part : part;
+      html += '<span class="rf-sep">/</span><button type="button" class="rf-crumb" data-path="' + esc(acc) + '">' + esc(part) + '</button>';
+    });
+    ctx.els.crumbs.innerHTML = html;
   }
-  const rootLabel = (ROOTS.find(function (r) { return r.key === state.root; }) || ROOTS[0]).label;
-  let html = '<button type="button" class="rf-crumb" data-path="">' + esc(rootLabel) + '</button>';
-  let acc = '';
-  parts.forEach(function (part) {
-    acc = acc ? acc + '/' + part : part;
-    html += '<span class="rf-sep">/</span><button type="button" class="rf-crumb" data-path="' + esc(acc) + '">' + esc(part) + '</button>';
-  });
-  ctx.els.crumbs.innerHTML = html;
+  const abs = absPathOf(ctx);
+  ctx.els.abs.innerHTML = abs
+    ? '<span class="rf-abs-k">绝对路径</span><code class="rf-abs-v" title="' + esc(abs) + '">' + esc(abs) + '</code>'
+    : '<span class="rf-abs-k">绝对路径</span><span class="rf-abs-none">不可用（运行未返回 ' +
+      (state.root === 'workspace' ? 'workspacePath' : 'taskSpacePath') + '）</span>';
 }
 
 function renderList(ctx) {

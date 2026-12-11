@@ -25,6 +25,7 @@ import {
 import { paintCanvas } from '../run/views/run-canvas.js';
 import { mountRunFiles } from '../run/views/files.js';
 import { mountRunSession } from '../run/views/session.js';
+import { mountRunExpert } from '../run/views/expert.js';
 import {
   createRunData,
   errorText,
@@ -62,6 +63,36 @@ const state = {
 
 function shortId(id) {
   return id ? String(id).slice(0, 8) : '—';
+}
+
+/* 专家详情按 id 复用：同一节点弹层反复切 Tab 不重复请求；失败不缓存，允许重试。 */
+const expertDetailCache = new Map();
+function loadExpertDetail(id) {
+  if (!id) return Promise.resolve(null);
+  if (expertDetailCache.has(id)) return expertDetailCache.get(id);
+  const pending = request({ method: 'GET', path: '/api/v1/experts/' + encodeURIComponent(id) })
+    .catch(function (err) {
+      expertDetailCache.delete(id);
+      throw err;
+    });
+  expertDetailCache.set(id, pending);
+  return pending;
+}
+
+/** 共享 Skill 面板只读叠层：由页面动态加载，避免把 Skill 面板代码带进运行详情首屏。 */
+function openSkillReadOnly(id) {
+  import('./skill-panel-modal.js')
+    .then(function (mod) { mod.SKPM.open({ id: id, mode: 'view', readOnly: true, stack: true }); })
+    .catch(function () { DF.toast('Skill 面板加载失败', 'err'); });
+}
+
+/** 运行文件视图的绝对根路径：task-space 与 workspace 均来自 RunDetail。 */
+function runRootPaths() {
+  if (!state.run) return null;
+  return {
+    'task-space': state.run.taskSpacePath || '',
+    workspace: state.run.workspacePath || ''
+  };
 }
 
 function syncBell() {
@@ -335,7 +366,7 @@ function selectedNode() {
     : null;
 }
 
-const MODAL_TABS = [['summary', '概要'], ['files', '文件'], ['session', '执行会话'], ['log', '会话日志']];
+const MODAL_TABS = [['summary', '概要'], ['expert', '专家'], ['files', '文件'], ['session', '执行会话'], ['log', '会话日志']];
 
 function closeNodeModal() {
   if (!state.modal) return;
@@ -358,6 +389,7 @@ function modalBodyHTML() {
     '</div>' +
     '<div class="id-body" id="id-body">' +
       '<div class="id-panel" data-panel="summary"></div>' +
+      '<div class="id-panel" data-panel="expert"></div>' +
       '<div class="id-panel" data-panel="log"></div>' +
       '<div class="id-panel" data-panel="files"></div>' +
       '<div class="id-panel" data-panel="session"></div>' +
@@ -386,6 +418,7 @@ function openNodeModal(nodeId) {
     handle: null,
     filesState: { root: 'task-space', path: '', selectedPath: null },
     filesView: null,
+    expertView: null,
     sessionView: null,
     sessionVisit: null,
     roundsKey: '',
@@ -437,6 +470,7 @@ function unmountModalViews(modal) {
   modal = modal || state.modal;
   if (!modal) return;
   if (modal.filesView) { modal.filesView.unmount(); modal.filesView = null; }
+  if (modal.expertView) { modal.expertView.unmount(); modal.expertView = null; }
   if (modal.sessionView) { modal.sessionView.unmount(); modal.sessionView = null; modal.sessionVisit = null; }
 }
 
@@ -447,6 +481,10 @@ function switchModalTab(tab) {
     modal.filesState = modal.filesView.getState();
     modal.filesView.unmount();
     modal.filesView = null;
+  }
+  if (modal.tab === 'expert' && modal.expertView) {
+    modal.expertView.unmount();
+    modal.expertView = null;
   }
   if (modal.tab === 'session' && modal.sessionView) {
     modal.sessionView.unmount();
@@ -534,13 +572,35 @@ function renderModalPanels(modal, host, resolved) {
         runId: state.run.runId,
         root: modal.filesState.root,
         path: modal.filesState.path,
-        selectedPath: modal.filesState.selectedPath
+        selectedPath: modal.filesState.selectedPath,
+        roots: runRootPaths()
       });
     }
   } else if (modal.filesView) {
     modal.filesState = modal.filesView.getState();
     modal.filesView.unmount();
     modal.filesView = null;
+  }
+
+  if (modal.tab === 'expert') {
+    if (!modal.expertView) {
+      const expertId = resolved.node.expertId || null;
+      const listed = expertId ? state.experts.get(expertId) : null;
+      modal.expertView = mountRunExpert(host.querySelector('[data-panel="expert"]'), {
+        expertId: expertId,
+        expertName: (resolved.runNode && resolved.runNode.expertName) || (listed && listed.name) || '',
+        intentMarkdown: state.run.intentMarkdown,
+        visitCount: resolved.visits.length,
+        loadExpert: loadExpertDetail,
+        loadPrompts: function () { return runs.listNodePrompts(state.run.runId, resolved.node.id); },
+        openSkill: openSkillReadOnly
+      });
+    } else {
+      modal.expertView.setVisitCount(resolved.visits.length);
+    }
+  } else if (modal.expertView) {
+    modal.expertView.unmount();
+    modal.expertView = null;
   }
 
   if (modal.tab === 'session') {
@@ -583,7 +643,7 @@ function openRunFilesModal() {
     onMount: function (body, close) {
       const btn = body.closest('.modal').querySelector('#id-files-close');
       if (btn) btn.onclick = close;
-      box.view = mountRunFiles(body.querySelector('#id-run-files'), { runId: state.run.runId });
+      box.view = mountRunFiles(body.querySelector('#id-run-files'), { runId: state.run.runId, roots: runRootPaths() });
     },
     onClose: function () {
       if (state.filesModal !== box) return;

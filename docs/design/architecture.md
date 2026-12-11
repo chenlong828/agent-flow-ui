@@ -2,7 +2,7 @@
 layer: design
 module: global
 status: current
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # 系统架构（现行真相）
@@ -27,7 +27,7 @@ updated: 2026-12-10
 | `CMP-ui-shell` | 13 页公共外壳 | `assets/js/ui.js` | 顶栏、左侧导航、面包屑/页头、用户区、待确认角标、字号缩放、`DF.*` 原语 |
 | `CMP-workflow-list` | `pages/workflow-list.html` | `workflow-list.js` | B3 工作流列表、筛选、统计、新建向导/复制/改名/删除/导入导出；无运行入口 |
 | `CMP-workflow-editor` | `pages/workflow-editor.html?id=` | `workflow-editor.js` + `workflow/views/*` + `workflow/expert-picker.js` | 画布阶段/节点/边编辑、双击 90% 属性弹层、专家卡片与选择弹层、本地校验、手动保存、DSL 预览与导出；无发布/版本/运行 |
-| `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择）、节点多轮历史弹层、文件/执行会话 Tab、页头任务文件、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、历史运行快照展示（RunDetail.graph/workflowName/expertName）、按轮会话日志下载；后端未提供的控制入口置灰 |
+| `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentMarkdown）、按轮会话日志下载；后端未提供的控制入口置灰 |
 | `CMP-run-files` | `instance-detail.html` 节点弹层/页头任务文件 | `run/views/files.js` | 运行任务文件只读浏览：根切换、面包屑、目录懒加载、Markdown/文本/二进制/截断预览 |
 | `CMP-run-session` | `instance-detail.html` 节点弹层执行会话 | `run/views/session.js` | 执行会话只读：详情、历史事件、`EventSource` 实时追加、raw 下载；无 sessionId |
 | `CMP-skills` | `pages/skills.html` + `pages/skill-detail.html?id=&mode=` | `skills.js`、`skill-detail.js`、`skill-common.js`、`skill-detail-markdown.js`、共享面板 `skill-panel*.js` | Skill 列表、筛选、启停、删除、引用方；专门页只做外壳，查看/编辑/新建由共享面板 `SKP` 承接（正文用 Milkdown 渲染、编辑走草稿），专家弹层复用同一面板 |
@@ -46,7 +46,7 @@ updated: 2026-12-10
 | 模拟数据 | `assets/js/mock-data.js`（具名导出 `MOCK`） | 集合 + `MOCK.byId/now/m/mts` | 原型夹具；读写都在内存 |
 | 共享数据层 | `assets/js/api.js`（具名导出 `API`） | `list/get/create/update/toggle/remove/document/categories/errorText` | B1 四页共用；revision 缓存 + 文档 ETag/文本缓存；不做 DTO 映射、不回落 MOCK |
 | 工作区共用 | `assets/js/pages/workspace-common.js`（具名导出 `WSC`） | `treeHtml/createdText/readNewWs/saveNewWs/dropNewWs/syncNewWs/pad` | 仅 `CMP-workspaces` 两页使用 |
-| Skill 面板 | `assets/js/pages/skill-panel.js`（`SKP`）+ `skill-panel-render.js`（纯渲染）+ `skill-panel-files.js`（附件操作）+ `skill-panel-modal.js`（`SKPM`） | `SKP.mount`、`SKPM.open` | Skill 查看/编辑/新建的唯一实现；`CMP-skills` 专门页与 `CMP-experts` Skill 弹层共用；Markdown 编辑只经 `SKILL_MD` |
+| Skill 面板 | `assets/js/pages/skill-panel.js`（`SKP`）+ `skill-panel-render.js`（纯渲染）+ `skill-panel-files.js`（附件操作）+ `skill-panel-modal.js`（`SKPM`） | `SKP.mount`、`SKPM.open` | Skill 查看/编辑/新建的唯一实现；`CMP-skills` 专门页、`CMP-experts` Skill 弹层与 `CMP-instances` 节点弹层（只读叠层）共用；Markdown 编辑只经 `SKILL_MD` |
 | 静态服务 | `server.js` | 静态文件 + `/` 302 | 只服务 `pages/` 与 `assets/`，绑定 `127.0.0.1`；拒绝点文件与越界路径 |
 | 同源网关 | `bff/`（`CMP-bff`） | `/api/v1/*`、`/healthz` 透明转发 | 与 `server.js` 同进程；不做 DTO 映射、revision、重试、聚合；详见 `components/bff/spec.md` |
 | 工作流数据服务 | `assets/js/workflow/data.js` | `CMP-workflow-data` §1 的 11 个操作 | B3 工作流唯一读写入口；页面不得直接 `fetch /api/v1/workflows*`；规格见 `components/workflow-data/spec.md` |
@@ -70,16 +70,18 @@ updated: 2026-12-10
 | 工作流两页 | `workflow/model` / `validate` / `views` | 图映射、本地规则、纯视图 | 同步，ESM import | 不碰网络；`validate` 镜像 B3 规则 |
 | 工作流两页 / 运行详情 | `shared/canvas-geometry` | 画布几何与视口 transform | 同步，ESM import | 同一份连线几何；编辑器与运行页只各自组装 SVG/节点 HTML |
 | 运行两页 | `run/data` | B4 `/api/v1/runs*`、启动端点与 `/api/v1/run-inputs` | HTTP，同源 | 唯一读写入口；不推断状态机、不缓存；含初始资料上传/删除/列表/内容 URL、client 文件/session 只读方法与 SSE/raw URL、超时续跑端点 |
-| 运行详情 | `run/views/files` | 文件只读视图 | 同步，ESM import | 只经 `run/data` 取数；不 import 页面 |
-| 运行详情 | `run/views/session` | 会话只读视图 + `EventSource` | 同步，ESM import | 只经 `run/data` 取数；unmount 必关流 |
+| 运行详情 | `run/views/files` | 文件只读视图 + 当前目录绝对路径 | 同步，ESM import | 只经 `run/data` 取数；`roots` 由页面从 `RunDetail.taskSpacePath/workspacePath` 传入；不 import 页面 |
+| 运行详情 | `run/views/expert` | 专家/Skill/最初请求/历次提示词（`CMP-instances` 内部视图） | 同步，ESM import | 专家详情与提示词由页面注入 loader；Skill 打开回调由页面提供；不 import 页面 |
+| 运行详情 | `run/views/session` | 会话只读视图 + `EventSource` | 同步，ESM import | 只经 `run/data` 取数；unmount 必关流；概览宽屏单行/窄屏换行 |
 | 运行两页 | `workflow/data` / `workflow/model` | 工作流图与坐标 | HTTP + 同步 | 详情优先读 `RunDetail.graph`（冻结快照）；仅快照缺失时回退只读工作流图，不改图 |
 | `CMP-experts` | `workflow/data` | `WorkflowSummary.id/name`（`list({limit:200})`） | 同步，ESM import | 仅流程筛选取名字；不读工作流图、不写工作流，筛选结果以 B1 `GET /experts?workflowId=` 为准 |
 | `CMP-experts` | `shared/markdown-editor` / `shared/markdown` | `mountMarkdown/destroyMarkdown`、`renderMarkdown` | 动态 import vendor / 同步 | 职责范围（Markdown）的编辑与只读；页面不得直接 import vendor |
 | Skill 正文 / 运行意图 | `shared/markdown-editor` | `mountMarkdown/destroyMarkdown` | 动态 import vendor | 只经适配层使用 Milkdown，页面不直接 import vendor |
-| 运行详情 | `shared/markdown` | `renderMarkdown` | 同步，ESM import | 节点消息只读渲染；不执行原始 HTML |
+| 运行详情 | `shared/markdown` | `renderMarkdown` | 同步，ESM import | 节点消息、专家职责与最初请求只读渲染；不执行原始 HTML |
 | `CMP-workspaces` 两页 | `WSC` | 目录树/跨页联动 | 同步，ESM import | 不供其他页面使用 |
 | `CMP-skills` 两页 | `SKP` | Skill 面板（查看/编辑/新建） | 同步，ESM import | `skill-detail` 只做外壳；页面不复制草稿/保存逻辑、不各自挂载编辑器 |
 | `CMP-experts` | `SKPM` | Skill 面板弹层宿主 | 同步，ESM import | 只传 `id`/`onSaved`/`onClose`；不复制弹层页脚与关闭拦截逻辑 |
+| `CMP-instances` | `SKPM` | 节点弹层内 Skill 只读查看 | 动态 import（点击时） | `open({id, mode:'view', readOnly:true, stack:true})`；不出现编辑入口、不写草稿；`DF.modal` 叠层关闭后回到节点弹层 |
 | 页面 ↔ 页面 | — | URL 参数 / sessionStorage 单键 | 跳转或一次性传递 | 禁止互相 `import`/调用 JS |
 | `server.js` | 静态文件 / `CMP-bff` | `/pages/*`、`/assets/*`、`/api/v1/*` | HTTP / 进程内 | 组合根；不承载业务逻辑 |
 | `CMP-bff` | B1 后端 | `/api/v1/*`、`/healthz` | HTTP | 透明转发；不改写 DTO/状态/错误体 |
@@ -94,7 +96,7 @@ updated: 2026-12-10
 - `CMP-bff` 不得 import `DF`/`MOCK`/页面代码，不得做 DTO 映射、revision 缓存、重试、聚合或模拟数据。
 - 四页 live 后不得自动回落 MOCK；失败必须显式报错。
 - 同层页面不横调；共享能力下沉到 `DF`/`WSC`/`SKP`，跨页流程上提到 URL 约定。
-- Skill 正文的查看/编辑只能经 `SKP`（面板）与 `SKILL_MD`（编辑器适配层）：页面不得直接挂载 Milkdown，也不得复制草稿/保存流程；弹层入口只能用 `SKPM.open`，不得另写一套弹层页脚。
+- Skill 正文的查看/编辑只能经 `SKP`（面板）与 `SKILL_MD`（编辑器适配层）：页面不得直接挂载 Milkdown，也不得复制草稿/保存流程；弹层入口只能用 `SKPM.open`，不得另写一套弹层页脚；运行详情只用 `readOnly + stack` 查看态。
 - 页面 JS 不得引用未登记 `DEP-xxxx` 的第三方脚本/模块，不得出现 `http(s)://` 或协议相对外链；`package.json` 的 `dependencies` 保持为空；`devDependencies` 只允许 `dependencies.md` §7 登记的开发工具（当前 `oxlint`）。
 
 > 可机械判定的部分：`tools/check-architecture.js` 覆盖边 1/3/4/5，并机械检查边 6 的共享模块路径；边 7 由 `tools/check-deps.js` 覆盖。边 2（`DF`/`MOCK` 是否承载业务规则）与边 6 的任意横向耦合仍需人工评审。
@@ -181,7 +183,7 @@ updated: 2026-12-10
 | `CMP-workflow-editor` | ✓ | ✓ | `SCN-0019` verified（28/28） | — |
 | `CMP-workflow-data` | ✓ | — | `SCN-0018/0019` 页面路径 + 26 条纯逻辑 | — |
 | `CMP-run-data` | ✓ | — | `SCN-0004` 页面路径 | — |
-| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（18/18）+ `SCN-0022` verified（8/8） | — |
+| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（18/18）+ `SCN-0022` verified（8/8）+ `SCN-0021` verified（13/13） | — |
 | `CMP-skills` | ✓ | ✓ | `SCN-0005` 4/4 + `SCN-0014` 5/5 + `SCN-0015` 4/4 + `SCN-0016` 4/4 + `SCN-0017` 4/4；引擎 29/29；`SCN-0013` 已废弃 | — |
 | `CMP-experts` | ✓ | ✓ | `SCN-0006` verified（4/4） | — |
 | `CMP-harnesses` | ✓ | ✓ | `SCN-0007` verified（4/4） | — |

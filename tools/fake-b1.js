@@ -168,7 +168,9 @@ for (const k of Object.keys(MOCK)) {
   }
   function runDetail(run) {
     return Object.assign(runSummary(run), {
-      workspacePath: run.workspacePath, taskSpacePath: run.taskSpacePath, autoConfirm: run.autoConfirm,
+      workspacePath: run.workspacePath, taskSpacePath: run.taskSpacePath,
+      intentMarkdown: typeof run.intentMarkdown === 'string' ? run.intentMarkdown : '# 启动意图\n\n创建 hello.txt。\n',
+      autoConfirm: run.autoConfirm,
       finalMessage: run.finalMessage, error: run.error, graph: run.graph || null, nodes: run.nodes.slice()
     });
   }
@@ -444,6 +446,29 @@ for (const k of Object.keys(MOCK)) {
       return after(run.resumeDelayMs).then(function () {
         return resumeNodeResult(run, parts[3]);
       });
+    }
+    if (parts[2] === 'nodes' && parts[4] === 'prompts') {
+      if (method !== 'GET') return Promise.resolve(notFound());
+      var promptNodeId = parts[3];
+      var promptNode = run.nodes.find(function (n) { return n.nodeId === promptNodeId; });
+      if (!promptNode) return Promise.resolve(notFound());
+      if (run.promptsError) {
+        var promptError = run.promptsError;
+        if (run.promptsErrorOnce) delete run.promptsError;
+        return Promise.resolve({
+          status: promptError.status || 503,
+          body: { error: { code: promptError.code || 'client_observability_unavailable', message: promptError.message || '提示词接口不可用' } }
+        });
+      }
+      var promptItems = (run.prompts || [])
+        .filter(function (item) { return item.nodeId === promptNodeId; })
+        .map(function (item) {
+          return {
+            visit: item.visit, taskId: item.taskId, attempt: item.attempt, state: item.state,
+            prompt: item.prompt, createdAt: item.createdAt, dispatchedAt: item.dispatchedAt, finishedAt: item.finishedAt
+          };
+        });
+      return Promise.resolve({ status: 200, body: { runId: run.runId, nodeId: promptNodeId, items: promptItems } });
     }
     if (method === 'GET' && parts[2] === 'nodes' && parts[4] === 'session-log') {
       var visit = Number(query.visit) || 0;

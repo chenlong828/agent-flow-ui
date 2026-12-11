@@ -394,8 +394,11 @@
 
   /* ---------------- 弹窗 ---------------- */
   const modal = {};
+  /* 叠层：默认仍单弹层（open 先关旧弹层）；opt.stack=true 时保留已有弹层，
+   * Esc / 遮罩 / modal.close() 只作用于最上层。运行节点弹层上再开 Skill 面板用它。 */
+  const modalStack = [];
   modal.open = function (opt) {
-    modal.close();
+    if (opt.stack !== true) modal.closeAll();
     const ov = document.createElement('div'); ov.className = 'overlay';
     const w = document.createElement('div'); w.className = 'modal-wrap';
     const m = document.createElement('div'); m.className = 'modal' + (opt.size === 'screen' ? ' modal-screen' : '');
@@ -452,27 +455,43 @@
     if (typeof opt.body === 'string') body.innerHTML = opt.body; else if (opt.body) body.appendChild(opt.body);
     let closed = false;
     const escClose = screen || opt.closeOnEsc === true;
-    const onKey = e => { if (e.key === 'Escape') close(); };
+    const onKey = e => {
+      if (e.key !== 'Escape') return;
+      if (modalStack[modalStack.length - 1] === close) close();
+    };
     const onResize = () => applySize();
     const close = () => {
       if (closed) return;
       // beforeClose 返回 false 可拦截关闭（用于「有未保存修改」的就地确认）
       if (typeof opt.beforeClose === 'function' && opt.beforeClose() === false) return;
       closed = true;
+      const index = modalStack.indexOf(close);
+      if (index >= 0) modalStack.splice(index, 1);
       w.remove();
       if (escClose) document.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
-      if (modal._close === close) modal._close = null;
+      if (modal._close === close) modal._close = modalStack.length ? modalStack[modalStack.length - 1] : null;
       if (opt.onClose) opt.onClose();
     };
     if (escClose) document.addEventListener('keydown', onKey);
     if (screen) window.addEventListener('resize', onResize);
     ov.onclick = close; m.querySelector('.x').onclick = close;
     if (opt.onMount) opt.onMount(body, close);
+    modalStack.push(close);
     modal._close = close;
     return { close, body };
   };
-  modal.close = function () { if (modal._close) { modal._close(); modal._close = null; } };
+  modal.close = function () {
+    const top = modalStack[modalStack.length - 1];
+    if (top) top();
+  };
+  modal.closeAll = function () {
+    while (modalStack.length) {
+      const before = modalStack.length;
+      modalStack[modalStack.length - 1]();
+      if (modalStack.length === before) break; // beforeClose 拦截时停止
+    }
+  };
 
   modal.confirm = function (opt) {
     return new Promise(resolve => {

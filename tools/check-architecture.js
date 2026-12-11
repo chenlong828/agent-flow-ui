@@ -9,7 +9,7 @@
  *  3. 四个 live 资产页（harnesses/tools/skills/experts）不得引用 MOCK。
  *  4. 页面 HTML 只能加载自己的页面 JS 或登记过的共享模块。
  *  5. 页面/公共 JS 不得硬编码 B1 地址（127.0.0.1:3100 / localhost:3100）。
- *  6. 受限共享模块只能被声明的页面加载：WSC→workspaces/workspace-detail；SK/SKILL_MD→skills/skill-detail。
+ *  6. 受限共享模块只能被声明的页面加载：WSC→workspaces/workspace-detail；SK/SKILL_MD→skills/skill-detail；SKPM→experts/instance-detail。
  *
  * 不在这里判定的边：
  *  - 禁止边 2：DF/MOCK 承载业务规则（保留人工评审）；
@@ -115,7 +115,7 @@ const restricted = [
   { symbol: 'SK', owners: ['skills', 'skill-detail', 'skill-panel', 'skill-panel-render'] },
   { symbol: 'SKILL_MD', owners: ['skill-panel'] },
   { symbol: 'SKP', owners: ['skill-detail'] },
-  { symbol: 'SKPM', owners: ['experts'] },
+  { symbol: 'SKPM', owners: ['experts', 'instance-detail'] },
 ];
 for (const p of walk(path.join(ROOT, 'assets', 'js', 'pages'), (f) => f.endsWith('.js'))) {
   const base = path.basename(p, '.js');

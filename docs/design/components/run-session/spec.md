@@ -5,7 +5,7 @@ component: CMP-run-session
 requirement: REQ-0022
 scenario: SCN-0021
 status: active
-updated: 2026-11-18
+updated: 2026-12-11
 ---
 
 # 执行会话（只读，SSE）
@@ -26,8 +26,8 @@ updated: 2026-11-18
 - 依赖：`DF`（`esc/icon/tag/dot/fmtBytes/kv`）、`CMP-run-data#getSession/listSessionEvents/sessionStreamUrl/sessionRawUrl`、浏览器 `EventSource`；不 import 页面、不直接 `fetch`。
 - 冷热属性：热（实时流 + 事件展示）；单流、无轮询；失败不阻塞 run 轮询。
 - 变化轴：`RunSessionRichEvent` 字段、SSE 事件名、归档状态词表；变化集中在视图渲染与 `run-data`。
-- 验证入口：`node tools/verify-node-observability.js`（SCN-0021-T3/T4/T5/T6/T7）。
-- 验证计划：详情字段；历史事件分页与按 seq；概览统计（工具/Token/思考/归档）；活动视图工具合并与 usage/thinking 过滤；全部/用量/思考筛选行数；搜索；SSE snapshot/event 追加、end 关闭；切 Tab/切轮次/关闭弹层关闭流；`session_not_linked` 空态；raw 链接带 `visit`；DOM/请求无 `sessionId`；多轮切换按 `visit` 重载。
+- 验证入口：`node tools/verify-node-observability.js`（SCN-0021-T3/T4/T5/T6/T7/T12）。
+- 验证计划：详情字段；历史事件分页与按 seq；概览六项与宽/窄屏紧凑布局；概览统计（工具/Token/思考/归档）；活动视图工具合并与 usage/thinking 过滤；全部/用量/思考筛选行数；搜索；SSE snapshot/event 追加、end 关闭；切 Tab/切轮次/关闭弹层关闭流；`session_not_linked` 空态；raw 链接带 `visit`；DOM/请求无 `sessionId`；多轮切换按 `visit` 重载。
 - 预算：源码约 9 KB + 规格约 4 KB，远低于 120k token。
 - 单独运行：`node tools/verify-node-observability.js`。
 - 删除测试：删除后节点弹层只剩概要与会话日志下载，无法看会话过程与实时事件；复杂度回流到 `CMP-instances`，故保留独立视图。
@@ -47,7 +47,8 @@ view.unmount(); // close EventSource + abort 在飞请求 + 清空 DOM
 ## 2 展示规则
 
 - 头部：状态、实时/已结束、轮次、cwd；**不显示 `sessionId`/`attemptId`**。
-- 概览：时长（开始→结束）、事件总数/已载入/速率、工具调用数/完成率/Top 工具、Token 用量（当前/总量/百分比/增量/进度条）、思考/消息片段数、归档状态与大小。
+- 概览：六项（时长、事件、工具调用、Token、思考/消息、归档）。宽屏单行六格、窄屏按 3/2 列换行；标签 10px、值 13px、子行 10px，Token 进度条 3px；只压缩布局与字号，六项指标不得隐藏。
+- 概览各卡：时长（开始→结束）、事件总数/已载入/速率、工具调用数/完成率/Top 工具、Token 用量（当前/总量/百分比/增量/进度条）、思考/消息片段数、归档状态与大小。
 - 偏好：过滤器类别写入 `localStorage.df-run-session-filter`；读取时校验版本与类别白名单，非法/空回落「活动」；不保存搜索词与滚动位置。
 - 事件：默认「活动」预设（工具/消息/阶段/其他）隐藏 `usage_update` 与 `agent_thought_chunk`，相邻 `tool_call` + `tool_call_update` 合并为「工具名 + 状态 + 耗时 + seq 范围」一行；「全部」选中六类；类别可多选，选中集合按 `seq` 时间线输出；关掉「工具」时工具行不再合并；搜索匹配消息、事件名、工具名。
 - 事件行：`seq`、时间、`kind`、`event`、`data.tool/status/usage/bytes` 徽标；工具状态 completed/failed 着色；usage 显示累计值与增量。
@@ -64,3 +65,4 @@ view.unmount(); // close EventSource + abort 在飞请求 + 清空 DOM
 | `SCN-0021-T5` | `session_not_linked` 空态；无 sessionId |
 | `SCN-0021-T6` | 多轮切换关闭旧流并按 `visit` 重载；历史轮不建流 |
 | `SCN-0021-T7` | 217 条事件分页与概览；活动视图合并 66 次工具；全部/用量/思考筛选；搜索 |
+| `SCN-0021-T12` | 1440 宽屏六项单行（概览 ≤80px、事件区 ≥380px）；1024 窄屏六项全可见（概览 ≤150px、事件区 ≥220px） |
