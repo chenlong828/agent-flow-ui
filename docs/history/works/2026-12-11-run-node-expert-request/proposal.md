@@ -1,7 +1,7 @@
 ---
-layer: works
+layer: history
 module: instances
-status: active
+status: frozen
 updated: 2026-12-11
 ---
 
@@ -493,7 +493,7 @@ UI 不在 `intent.md` 与会话事件之间做兜底：「最初请求」只有 
 UI 仓库：
 
 - `docs/requirements/REQ-0037-run-node-expert-request.md`
-- `docs/works/2026-12-11-run-node-expert-request/brief.md`
+- `docs/history/works/2026-12-11-run-node-expert-request/brief.md`
 - `docs/design/scenarios/operations/instances/inspect-node-observability/scenario.md`（新增 T9–T12）
 - `docs/design/scenarios/assets/expert-registry/open-skill-panel/scenario.md`（`SCN-0025`：面板 `readOnly` 查看态）
 - `docs/design/components/{instances,run-files,run-session,run-data,skills,ui-shell}/spec.md`

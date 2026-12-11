@@ -1,7 +1,7 @@
 ---
-layer: works
+layer: history
 module: instances
-status: active
+status: frozen
 updated: 2026-12-11
 ---
 
@@ -73,4 +73,4 @@ updated: 2026-12-11
 
 - 后端端点命名与字段已按 `agent-flow-orchaster` 的 `API-62` / `RunDetail.intentMarkdown` 落地，未见偏差；若后端再调整，需同步本工序与 `REQ-0037`。
 - 专家详情是 live B1 数据；运行后专家被编辑时 Skill 列表可能与历史 prompt 不一致，调试区以 prompt 原文为准（已写入规格“已知偏差”）。
-- 工序尚未归档；待提交/收口后移入 `history/works/`。
+- 工序已归档到 `history/works/2026-12-11-run-node-expert-request/`（2026-12-11）。

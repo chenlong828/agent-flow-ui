@@ -19,4 +19,4 @@ updated: 2026-12-11
 | OQ-6 | fan-out 数千规模的演示口径：按 2,048 子任务做聚合统计 + 抽样 50 条明细，是否可接受。 | — |
 | OQ-7 | 顶栏右上角用户区域：显示名改为「陈龙」；点击弹出下拉菜单（含退出登录）；可验收口径为全部页面显示「陈龙」、菜单开合、Key 管理跳转、退出登录确认与反馈（原型静态）。 | 已转 `REQ-0001`（2026-10-23）；场景 `SCN-0001`，45/45 通过；Safari 人工走查待验收（R9） |
 | OQ-9 | **列表分页**：5 个 live 列表（运行实例 / Skill / 专家 / Harness / 工具）以 `limit=200` 一次拉全量、无翻页，超过后端上限 200 条即静默截断；范围、方式（服务端分页 + 统一分页器 / 前端分页 / 仅补分页器）、每页条数与批次待定。 | 未裁定（2026-11-12 用户指示暂缓、以后再做）；提案见 `works/2026-11-12-list-pagination-proposal/proposal.md`；裁定后转 REQ + SCN 并排期 |
-| OQ-10 | **运行最初请求与节点历次提示词**：UI 需要 `RunDetail.intentMarkdown` 与 `GET /runs/{id}/nodes/{nodeId}/prompts`；后端字段名、端点路径与错误码待 `agent-flow-orchaster` 评审确认，确认前 UI 不接 live、不以文件或会话事件兜底。 | 已交付（2026-12-11）：后端按提案落地 `RunDetail.intentMarkdown` 与 `API-62`；UI 接 live，`SCN-0021` 13/13。过程见 `works/2026-12-11-run-node-expert-request/` |
+| OQ-10 | **运行最初请求与节点历次提示词**：UI 需要 `RunDetail.intentMarkdown` 与 `GET /runs/{id}/nodes/{nodeId}/prompts`；后端字段名、端点路径与错误码待 `agent-flow-orchaster` 评审确认，确认前 UI 不接 live、不以文件或会话事件兜底。 | 已交付（2026-12-11）：后端按提案落地 `RunDetail.intentMarkdown` 与 `API-62`；UI 接 live，`SCN-0021` 13/13。过程见 `history/works/2026-12-11-run-node-expert-request/` |

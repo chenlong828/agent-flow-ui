@@ -1,7 +1,7 @@
 ---
-layer: works
+layer: history
 module: instances
-status: active
+status: frozen
 updated: 2026-12-11
 ---
 
@@ -54,4 +54,4 @@ updated: 2026-12-11
 - 专家详情取 live B1；运行后专家被编辑时 Skill 列表可能与历史 prompt 不一致，调试区以 prompt 原文为准。
 - 提示词接口无分页/过滤；UI 懒加载、不落缓存，超多轮或超大 prompt 时响应可能较大，后续再评估。
 - `npm test` 全量在 SCN-0024 图片初始资料 3 条失败（T2/T5/T6：`waitForURL` 与错误 toast 超时）；在 `git worktree` 干净 HEAD 上复现同样 3 条失败，属存量/环境问题，非本工序回归。与本改动相关的 `SCN-0021` 13/13、`tests/shared` 6/6 通过。
-- 工序尚未归档；待提交与收口后移入 `history/works/`。
+- 工序已归档到 `history/works/2026-12-11-run-node-expert-request/`（2026-12-11）。

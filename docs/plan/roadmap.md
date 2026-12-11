@@ -38,7 +38,7 @@ updated: 2026-12-11
 | M25 | 专家管理按工作流整体导入/导出：接 `API-59`/`API-60`，一次一条工作流导出专家与 Skill 包，导入后留在本页展示结果；BFF 导入上限 512 MiB 文件 | 已完成（2026-12-08；SCN-0027 5/5、SCN-0026 5/5、gate 通过、真实 3101 导出 38 KB zip） | `REQ-0033` / `SCN-0027` / `history/works/2026-12-08-expert-bundle/` |
 | M26 | 发起运行记住最近选择：工作流按最近使用排序并默认选中、工作区路径默认带出最近一条、启动意图可勾选记录并回填；三键存 localStorage | 已完成（2026-12-10；SCN-0004 18/18、`tests/shared` 8/8） | `REQ-0035` / `SCN-0004` |
 | M27 | 运行实例隐藏已结束运行：单条/批量隐藏、「显示已隐藏」与取消隐藏、详情「已隐藏」标签；隐藏只改可见性 | 已完成（2026-12-10；SCN-0004 22/22、`tests/shared` 38/38） | `REQ-0036` / `SCN-0004` / `history/works/2026-12-10-run-visibility/` |
-| M28 | 运行节点专家/最初请求/提示词可见性与观测密度：专家 Tab + Skill 只读叠层、`intentMarkdown`、历次提示词调试、文件绝对路径、会话概览紧凑化 | 已完成（2026-12-11；SCN-0021 13/13、`tests/shared` 6/6、style/docs 门禁通过） | `REQ-0037` / `SCN-0021` / `works/2026-12-11-run-node-expert-request/` |
+| M28 | 运行节点专家/最初请求/提示词可见性与观测密度：专家 Tab + Skill 只读叠层、`intentMarkdown`、历次提示词调试、文件绝对路径、会话概览紧凑化 | 已完成（2026-12-11；SCN-0021 13/13、`tests/shared` 6/6、style/docs 门禁通过） | `REQ-0037` / `SCN-0021` / `history/works/2026-12-11-run-node-expert-request/` |
 
 > **M1 追溯与验收（2026-10-23 用户要求）**：10 个页面组件已补 `REQ-0002..0011` + M1 场景，组件 frontmatter 反查、`check-docs` 强制。`tools/verify-m1-scenarios.js` 覆盖 10 场景 × 3 正 1 反，40/40 通过；SCN 转 `verified`、REQ 转 `delivered`，R7/R10 关闭。详见 `history/works/2026-10-23-m1-scenario-verification/result.md`。
 
@@ -59,7 +59,6 @@ updated: 2026-12-11
 
 ## 当前在飞
 
-- `works/2026-12-11-run-node-expert-request`：运行节点专家/最初请求/提示词可见性与观测密度（`REQ-0037`；UI 已交付，`SCN-0021` 13/13，待收口归档）。
 - `works/2026-10-27-skill-package`：Skill 包形态重构（`REQ-0015`；对齐 B1 v1 契约，施工中）。
 - `works/2026-10-30-workflow-ui`：工作流两页同源接入（`REQ-0016` / `REQ-0017`；实现、fake + 真实写路径与文档已收口，存量测试数据清理待确认）。
 - `works/2026-11-12-list-pagination-proposal`：列表分页统一提案（旁路，待裁；无代码改动，裁定后转 REQ/SCN）。
