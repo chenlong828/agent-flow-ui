@@ -1,0 +1,50 @@
+---
+layer: design
+module: client-workspaces
+status: designed
+flow: client-workspace
+scenario: SCN-0029
+execution: playwright
+updated: 2026-12-19
+---
+
+# SCN-0029 客户端工作区注册、目录浏览与文件查看
+
+> 状态：designed（2026-12-19 交互设计冻结）。实现前按 `works/2026-12-19-client-workspaces/interaction-design.md` 与 P1 任务拆分执行。
+
+## 入口
+
+- 计划实现后新增：`CMP-client-workspaces/assets/js/pages/client-workspaces.js#init`、`CMP-client-workspaces/pages/client-workspaces.html#page-body`
+- 计划实现后新增：`CMP-client-workspaces/assets/js/pages/client-workspace-explorer.js#init`、`CMP-client-workspaces/pages/client-workspace-explorer.html#page-body`
+- 从客户端节点详情的「管理工作区」入口进入注册列表；从工作区行或「浏览目录」进入目录浏览。
+
+## 运行序
+
+1. 工作区页先读 `/harnesses?limit=200` 得到可选的已绑定 `clientId` 节点；未选择客户端节点时不展示任何工作区、不调 `API-63`；选择后只读取该 client 的 `GET /clients/{clientId}/workspaces`，不加载其他 client、不提供「全部客户端」。切换 client 时清空搜索与上一个 client 的列表；可按当前 client 的名称/路径搜索。
+2. 选中 client 后，选中头提供「浏览该节点目录」；顶部「手动登记」弹窗锁定当前 client，填写名称与绝对路径后登记，未选 client 或无已绑定 client 时不可用并说明原因。登记成功后刷新当前 client 列表；重复名称/路径按 `409 workspace_conflict` 的 `details.field` 显示字段错误。
+3. 目录浏览：未带 `path` 时调用 `GET /clients/{clientId}/files` 取 home；带 `path` 时进入该路径；点击目录逐层进入，支持「主目录」、面包屑/绝对路径跳转与刷新；列出 `entries` 的名称、类型、大小/时间，`truncated` 时显示「目录条目超过 2000 条，仅显示前 2000 条」。
+4. 文件查看：点击文本文件调用 `GET /clients/{clientId}/files/content?path=<绝对路径>`；Markdown 按 Markdown 渲染，其他文本按代码/纯文本展示，二进制只显示元数据与「二进制文件，暂不支持预览」，`truncated` 时提示已截断。文件视图提供「全屏阅读」：100% 视口、文件列表可折叠、Esc 只退出阅读层，行为与 `CMP-run-files` 一致。
+5. 新建目录：对当前目录输入一级目录名，`POST /clients/{clientId}/directories`，不递归、不覆盖；成功后刷新并进入新目录。登记当前目录：路径不是已登记记录时打开名称弹窗，名称默认取目录名，`POST /clients/{clientId}/workspaces` 成功后更新「已登记」状态；路径已经登记时只显示所属工作区名称，不重复提交。
+6. 解除登记：在注册列表对记录二次确认，`DELETE /clients/{clientId}/workspaces/{workspaceId}` 成功后从列表移除；提示明确「只解除登记，不删除 client 上的目录；运行和实例仍保留原路径」，表单/列表失败后按服务端响应提示，不本地猜测删除结果。
+7. 失败路径：client 未连接或未声明 `workspace-files` 时显示明确「未连接/未开启能力」状态，不能显示为空目录；`403 file_permission_denied`、`404 file_not_found`、`404 parent_not_found`、`409 path_exists`、`415 unsupported_file` 等分别显示错误，`workspace-files` 能力不满足时注册列表与手动登记仍可用；`API-63`–`API-65` 不因 client 离线而不可用。
+
+## 不可变引用
+
+- `API-63`–`API-68` 的请求/响应、错误码与路径口径：工作区按 client 归属，同一 client 名称与路径各唯一；`path` 是绝对、规范化的 POSIX 路径；`API-66` 省略 `path` 时从 home 起；`API-67` 文本上限 1 MiB、二进制只返回元数据；`API-68` 只建一级空目录，不递归、不覆盖。
+- `Workspace` / `WorkspaceDirectoryListing` / `WorkspaceFileContent` 的 DTO 字段与 `truncated` 语义；不向 DTO 添加页面推导字段。
+- `client` 文件面要求已 poll 且声明 `workspace-files`；文件内容不落盘、页面不持久化、不直连 client。
+- 工作区页同一时刻只查看一个 client；未选 client 不请求 `API-63`，选择切换不得保留上一个 client 的列表；不提供跨 client 汇总，不要求后端聚合端点。
+- 文件预览与全屏阅读的既有不变量（`CMP-run-files` 的 `SCN-0021` 行为）：只读、二进制/截断/2000 条提示、Esc 只退阅读层；不新增文件编辑、下载或终端入口。
+- 不改变 `CMP-workspaces` 的隐藏 MOCK 演示页与 `SCN-0010` 的现有断言；新页面不复用 `MOCK` 数据。
+
+## 测试
+
+执行层：Playwright WebKit（待新建 `tools/verify-client-workspaces.js` 与 B1 测试替身）。当前为 draft，尚未执行。
+
+| ID | 类型 | 断言 | 对应脚本 |
+|---|---|---|---|
+| SCN-0029-T1 | 正 | 工作区页未选择 client 时不显示任何工作区、不请求 `API-63`；选择后只显示该 client 的名称、路径与登记时间，切 client 重新加载且不混入上一个 client；名称/路径搜索得到当前 client 的正确子集；未选择、无绑定 client、选中 client 空列表各自有空态与下一步入口 | 待新建 |
+| SCN-0029-T2 | 正 | 进入目录浏览可从 home 或指定路径列目录，面包屑/路径输入/主目录可跳转；Markdown 渲染、代码文本、二进制、截断提示与目录 2000 条提示均按服务端返回显示；全屏阅读进入 100% 视口、可折叠列表、Esc 退出 | 待新建 |
+| SCN-0029-T3 | 正 | 新建一级目录后刷新并进入；登记当前目录成功并提示已登记；重复名称/路径按字段显示冲突且不写入；解除登记二次确认后记录消失，提示不删除目录 | 待新建 |
+| SCN-0029-T4 | 正 | 文件/目录区在 client 离线、无 `workspace-files` 能力、权限不足、文件不存在、父目录缺失、目录已存在时分别显示对应错误，不显示为空目录；地址栏非法路径不发请求 | 待新建 |
+| SCN-0029-T5 | 反 | client 离线或能力缺失时，当前 client 的工作区列表、解除登记与手动登记仍可用，登记不依赖 client 在线；未绑定 client 的节点不出现在选择器；目录浏览失败不影响列表与页面内其他操作 | 待新建 |
