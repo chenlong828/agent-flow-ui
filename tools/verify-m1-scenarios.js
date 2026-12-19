@@ -134,6 +134,12 @@ const RUN_SNAPSHOT = 'aaaaaaaa-0000-4000-8000-000000000013';
 const RUN_SNAPSHOT_LIST = 'aaaaaaaa-0000-4000-8000-000000000014';
 const RUN_DELETE_HISTORY = 'aaaaaaaa-0000-4000-8000-000000000015';
 const RUN_NO_GRAPH = 'aaaaaaaa-0000-4000-8000-000000000016';
+const RUN_INTENT_LONG = 'aaaaaaaa-0000-4000-8000-000000000019';
+const RUN_INTENT_EMPTY = 'aaaaaaaa-0000-4000-8000-000000000020';
+const RUN_INTENT_MISSING = 'aaaaaaaa-0000-4000-8000-000000000021';
+const LONG_INTENT = '# 修复登录页\n\n' +
+  '把登录页在 Safari 下的兼容问题修复，并补充覆盖失败场景的回归测试，确认提交按钮与表单校验在窄窗口下都可用。'.repeat(8) +
+  '\n\n- 不要改动后端接口\n- 不要改动登录流程';
 const DELETED_WF = '77777777-7777-4777-8777-777777777777';
 const WORKFLOW_IN_RUNS = '11111111-1111-4111-8111-111111111111';
 
@@ -178,6 +184,33 @@ function snapshotRun(runId, extra) {
       { nodeId: 'n1', nodeType: 'start', visit: 1, state: 'succeeded', taskId: 't-s1', verdict: null, message: '开始', error: null, expertName: null, dispatchedAt: iso(40), finishedAt: iso(39) },
       { nodeId: 'n2', nodeType: 'agent', visit: 1, state: 'succeeded', taskId: 't-s2', verdict: null, message: '完成', error: null, expertName: '已删除的专家', dispatchedAt: iso(39), finishedAt: iso(36) },
       { nodeId: 'n3', nodeType: 'end', visit: 1, state: 'succeeded', taskId: 't-s3', verdict: null, message: '完成', error: null, expertName: null, dispatchedAt: iso(36), finishedAt: iso(35) }
+    ]
+  }, extra);
+}
+
+/** 列表摘要场景的运行夹具；列表响应走 runSummary，详情仍可打开。 */
+function listRunFixture(runId, extra) {
+  const iso = (min) => new Date(Date.now() - min * 60000).toISOString();
+  return Object.assign({
+    runId: runId,
+    workflowId: WORKFLOW_IN_RUNS,
+    workflowRevision: 3,
+    harnessId: 'h-1',
+    clientId: 'client-stub-01',
+    instanceId: runId.replace('aaaaaaaa', 'bbbbbbbb'),
+    state: 'done',
+    outcome: 'succeeded',
+    currentNodeId: 'n3',
+    archiveState: 'stored',
+    createdAt: iso(50), startedAt: iso(50), finishedAt: iso(45),
+    workspacePath: '/tmp/fake/ws-intent',
+    taskSpacePath: '/tmp/fake/ws-intent/.agent-flow/task/' + runId,
+    autoConfirm: false,
+    finalMessage: '完成',
+    error: null,
+    nodes: [
+      { nodeId: 'n1', nodeType: 'start', visit: 1, state: 'succeeded', taskId: 't-i1', verdict: null, message: '开始', error: null, dispatchedAt: iso(50), finishedAt: iso(49) },
+      { nodeId: 'n3', nodeType: 'end', visit: 1, state: 'succeeded', taskId: 't-i2', verdict: null, message: '完成', error: null, dispatchedAt: iso(49), finishedAt: iso(45) }
     ]
   }, extra);
 }
@@ -264,6 +297,17 @@ function runFixtures() {
   fakeB3.reset();
   MOCK.harnesses[0].clientId = 'client-stub-01';
 }
+/* 记录页面 fetch 的 URL，验证列表不会为了提示词摘要逐条请求详情。 */
+function captureRunFetchInit() {
+  window.__RUN_FETCHES__ = [];
+  var originalFetch = window.fetch;
+  window.fetch = function (input, init) {
+    try {
+      window.__RUN_FETCHES__.push(typeof input === 'string' ? input : (input && input.url) || String(input));
+    } catch { /* 只用于断言，不影响请求 */ }
+    return originalFetch.apply(this, arguments);
+  };
+}
 /* 发起运行弹窗里的 Milkdown 用替身，避免测试依赖 vendor 包的真实编辑行为。 */
 function launchEditorInit() {
   window.__AGENTFLOW_SKILL_MD__ = {
@@ -293,13 +337,13 @@ function captureVisibility(page) {
 }
 
 function runRow(page, id) {
-  return page.locator('tr[data-run="' + id + '"]');
+  return page.locator('.in-item[data-run="' + id + '"]');
 }
 
 async function scn0004T1(browser) {
   const ctx = await openRunPage(browser, 'instances');
   try {
-    assert.equal(await ctx.page.locator('#page-body tbody tr').count(), 5);
+    assert.equal(await ctx.page.locator('#page-body .in-item[data-run]').count(), 5);
     const labels = await ctx.page.locator('#in-tabs .tab').allTextContents();
     assert.ok(labels.some((x) => x.includes('全部') && x.includes('5')), '全部计数: ' + labels.join('|'));
     assert.ok(labels.some((x) => x.includes('进行中') && x.includes('1')), '进行中计数: ' + labels.join('|'));
@@ -668,7 +712,7 @@ async function scn0004T19(browser) {
   const sent = captureVisibility(ctx.page);
   try {
     const page = ctx.page;
-    assert.equal(await page.locator('#page-body tbody tr').count(), 5);
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 5);
     assert.equal(await runRow(page, RUN_DONE).locator('[data-act="hide"]').count(), 1);
 
     await runRow(page, RUN_DONE).locator('[data-act="hide"]').click();
@@ -679,7 +723,7 @@ async function scn0004T19(browser) {
 
     assert.equal(sent.length, 1);
     assert.deepEqual(sent[0], { runIds: [RUN_DONE], hidden: true });
-    assert.equal(await page.locator('#page-body tbody tr').count(), 4, '默认列表隐藏后应少一行');
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 4, '默认列表隐藏后应少一行');
     assert.equal(await runRow(page, RUN_DONE).count(), 0);
     const labels = await page.locator('#in-tabs .tab').allTextContents();
     assert.ok(labels.some((x) => x.includes('全部') && x.includes('4')), '全部计数: ' + labels.join('|'));
@@ -698,7 +742,7 @@ async function scn0004T20(browser) {
   const sent = captureVisibility(ctx.page);
   try {
     const page = ctx.page;
-    assert.equal(await page.locator('#page-body tbody tr').count(), 5, '默认不显示已隐藏运行');
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 5, '默认不显示已隐藏运行');
     assert.equal(await runRow(page, RUN_HIDDEN).count(), 0);
 
     await Promise.all([
@@ -706,7 +750,7 @@ async function scn0004T20(browser) {
       page.locator('#in-show-hidden').click()
     ]);
     await page.waitForTimeout(700);
-    assert.equal(await page.locator('#page-body tbody tr').count(), 6);
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 6);
     assert.equal(await runRow(page, RUN_HIDDEN).locator('.tag.gray', { hasText: '已隐藏' }).count(), 1);
     assert.equal(await runRow(page, RUN_HIDDEN).locator('[data-act="hide"]').count(), 0, '已隐藏行不再显示隐藏入口');
     assert.equal(await runRow(page, RUN_HIDDEN).locator('.in-row-check').count(), 0, '已隐藏行不能再次勾选');
@@ -719,7 +763,7 @@ async function scn0004T20(browser) {
     assert.deepEqual(sent[0], { runIds: [RUN_HIDDEN], hidden: false });
     assert.equal(await runRow(page, RUN_HIDDEN).locator('.tag.gray', { hasText: '已隐藏' }).count(), 0);
     assert.equal(await runRow(page, RUN_HIDDEN).locator('.in-row-check').count(), 1, '取消隐藏后恢复勾选');
-    assert.equal(await page.locator('#page-body tbody tr').count(), 6, '显示已隐藏时取消隐藏不改变行数');
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 6, '显示已隐藏时取消隐藏不改变行数');
     assert.match(await page.locator('.toast').last().innerText(), /已取消隐藏 1 条/);
     noErrors(ctx);
   } finally { await ctx.page.close(); }
@@ -747,7 +791,7 @@ async function scn0004T21(browser) {
     assert.equal(sent.length, 1, '批量只提交一次');
     assert.deepEqual(sent[0].runIds.slice().sort(), [RUN_DONE, RUN_DONE_CANCELLED].sort());
     assert.equal(sent[0].hidden, true);
-    assert.equal(await page.locator('#page-body tbody tr').count(), 3);
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 3);
     const labels = await page.locator('#in-tabs .tab').allTextContents();
     assert.ok(labels.some((x) => x.includes('全部') && x.includes('3')), '全部计数: ' + labels.join('|'));
     assert.equal(await page.locator('#in-hide-selected').isVisible(), false, '操作后清空勾选并收起按钮');
@@ -781,10 +825,155 @@ async function scn0004T22(browser) {
     await page.waitForTimeout(700);
     assert.equal(sent.length, 1, '409 后不得自动重试');
     assert.match(await page.locator('.toast').last().innerText(), /运行尚未结束，不能隐藏/);
-    assert.equal(await page.locator('#page-body tbody tr').count(), 6, '刷新后列表保持原样');
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 6, '刷新后列表保持原样');
     assert.equal(await runRow(page, RUN_VISIBILITY_409).locator('.tag.gray', { hasText: '已隐藏' }).count(), 0);
     noErrors(ctx);
   } finally { await ctx.page.close(); }
+}
+
+async function scn0004T23(browser) {
+  const ctx = await open(browser, 'instances', '', {
+    b3: fakeB3,
+    setup: function () {
+      runFixtures();
+      addRunFixture(listRunFixture(RUN_INTENT_LONG, { intentMarkdown: LONG_INTENT }));
+    },
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    const row = runRow(page, RUN_INTENT_LONG);
+    assert.equal(await row.count(), 1);
+    assert.equal(await row.locator('.in-prompt-tag').innerText(), '提交内容');
+    const prompt = await row.locator('.in-prompt-text').innerText();
+    assert.ok(prompt.startsWith('修复登录页'), '标题应保留为可读文字: ' + prompt);
+    assert.equal(prompt.includes('\n'), false, '提交内容摘要应为单行');
+    assert.ok([...prompt].length <= 160, '摘要不得超过 160 个字符，实际 ' + [...prompt].length);
+    assert.ok(prompt.endsWith('…'), '长摘要以省略号结尾');
+    assert.equal(prompt.includes('不要改动后端接口'), false, '列表不得出现完整原文尾部');
+    const style = await row.locator('.in-prompt-text').evaluate(function (el) {
+      const cs = getComputedStyle(el);
+      return { whiteSpace: cs.whiteSpace, overflow: cs.overflow, textOverflow: cs.textOverflow, clipped: el.scrollWidth > el.clientWidth };
+    });
+    assert.equal(style.whiteSpace, 'nowrap');
+    assert.equal(style.overflow, 'hidden');
+    assert.equal(style.textOverflow, 'ellipsis');
+    assert.equal(style.clipped, true, '长摘要在列表宽度内应被省略');
+
+    const normal = runRow(page, RUN_DONE);
+    assert.equal(await normal.locator('.in-prompt-tag').innerText(), '提交内容');
+    assert.equal(await normal.locator('.in-prompt-text').innerText(), '启动意图 创建 hello.txt。');
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0004T24(browser) {
+  const ctx = await openRunPage(browser, 'instances');
+  const page = ctx.page;
+  try {
+    assert.equal(await page.locator('#page-body table').count(), 0, '运行列表已改为两行条目，不再使用表格');
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 5);
+    assert.equal(await page.locator('.in-toolbar #in-check-all').count(), 1, '全选可隐藏位于工具条');
+
+    const waitRow = runRow(page, RUN_WAIT);
+    assert.equal(await waitRow.locator('.in-item-head').count(), 1);
+    assert.equal(await waitRow.locator('.in-item-body').count(), 1);
+    assert.deepEqual(
+      await waitRow.locator('.in-k').allTextContents(),
+      ['运行', '工作流', '执行节点', '当前节点', '状态', '耗时', '开始']
+    );
+    const waitActions = await waitRow.locator('.in-actions .btn').allTextContents();
+    assert.ok(waitActions.some((x) => x.includes('详情')), '详情入口缺失: ' + waitActions.join('|'));
+    assert.ok(waitActions.some((x) => x.includes('去确认')), '去确认入口缺失: ' + waitActions.join('|'));
+    assert.ok(waitActions.some((x) => x.includes('终止')), '终止入口缺失: ' + waitActions.join('|'));
+    assert.equal(await waitRow.locator('[data-act="hide"]').count(), 0, '非终态行不得出现隐藏入口');
+    assert.equal(await runRow(page, RUN_DONE).locator('.in-actions [data-act="hide"]').count(), 1);
+
+    await page.locator('#in-check-all').check();
+    assert.equal(await page.locator('.in-row-check:checked').count(), 2, '全选只覆盖已结束且未隐藏的两行');
+
+    async function assertActionsInsideItems(width) {
+      await page.setViewportSize({ width: width, height: 900 });
+      await page.waitForTimeout(150);
+      const layout = await page.evaluate(function () {
+        const outside = [];
+        document.querySelectorAll('.in-item').forEach(function (item) {
+          const box = item.getBoundingClientRect();
+          item.querySelectorAll('.in-actions .btn').forEach(function (btn) {
+            const b = btn.getBoundingClientRect();
+            if (b.left < box.left - 0.5 || b.right > box.right + 0.5) {
+              outside.push(btn.textContent.trim() + ':' + Math.round(b.left) + '-' + Math.round(b.right) + '/' + Math.round(box.left) + '-' + Math.round(box.right));
+            }
+          });
+        });
+        return { overflow: document.documentElement.scrollWidth > window.innerWidth + 1, outside: outside };
+      });
+      assert.equal(layout.overflow, false, width + 'px 下页面不得出现横向滚动');
+      assert.deepEqual(layout.outside, [], width + 'px 下操作按钮不得越出条目');
+    }
+    await assertActionsInsideItems(1440);
+    await assertActionsInsideItems(1024);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0004T25(browser) {
+  const ctx = await open(browser, 'instances', '', {
+    b3: fakeB3,
+    setup: function () {
+      runFixtures();
+      addRunFixture(listRunFixture(RUN_INTENT_EMPTY, { intentMarkdown: '' }));
+      addRunFixture(listRunFixture(RUN_INTENT_MISSING, { omitIntentPreview: true }));
+    },
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    assert.equal(await runRow(page, RUN_INTENT_EMPTY).locator('.in-prompt-empty').innerText(), '未记录提交内容');
+    assert.equal(await runRow(page, RUN_INTENT_MISSING).locator('.in-prompt-empty').innerText(), '未记录提交内容');
+    assert.equal(await runRow(page, RUN_INTENT_MISSING).locator('.in-prompt-tag').innerText(), '提交内容');
+    assert.equal((await page.locator('#page-body').innerText()).includes('undefined'), false, '缺字段不得渲染 undefined');
+
+    const confirmActions = await runRow(page, RUN_WAIT).locator('.in-actions').innerText();
+    assert.match(confirmActions, /详情/);
+    assert.match(confirmActions, /去确认/);
+    assert.match(confirmActions, /终止/);
+    const resumeActions = await runRow(page, RUN_RESUME).locator('.in-actions').innerText();
+    assert.match(resumeActions, /去继续/);
+    assert.match(resumeActions, /终止/);
+    const doneActions = await runRow(page, RUN_DONE).locator('.in-actions').innerText();
+    assert.match(doneActions, /详情/);
+    assert.match(doneActions, /隐藏/);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0004T26(browser) {
+  const ctx = await open(browser, 'instances', '', {
+    b3: fakeB3,
+    setup: function () {
+      runFixtures();
+      addRunFixture(listRunFixture(RUN_INTENT_MISSING, { omitIntentPreview: true }));
+    },
+    initScript: captureRunFetchInit,
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    const urls = await page.evaluate(function () { return window.__RUN_FETCHES__ || []; });
+    const details = urls.filter(function (url) {
+      return /\/api\/v1\/runs\/[0-9a-f-]{36}(?:[?/]|$)/.test(url);
+    });
+    assert.deepEqual(details, [], '列表不得为提示词逐条请求运行详情');
+    assert.equal(
+      urls.filter(function (url) { return /\/api\/v1\/runs(?:\?|$)/.test(url); }).length,
+      1,
+      '列表只请求一次 GET /runs'
+    );
+    assert.equal(await page.locator('.in-item[data-run]').count(), 6);
+    assert.equal(await runRow(page, RUN_INTENT_MISSING).locator('.in-prompt-empty').innerText(), '未记录提交内容');
+    noErrors(ctx);
+  } finally { await page.close(); }
 }
 
 async function scn0004T9(browser) {
@@ -956,7 +1145,7 @@ async function scn0004T14(browser) {
     await ctx.page.goto(BASE + '/pages/instances.html?wfId=' + encodeURIComponent(DELETED_WF), { waitUntil: 'networkidle' });
     await ctx.page.waitForTimeout(700);
     assert.match(await ctx.page.locator('.notice').innerText(), /已删除工作流快照/);
-    assert.equal(await ctx.page.locator('#page-body tbody tr').count(), 1, '按历史 workflowId 过滤仍能命中');
+    assert.equal(await ctx.page.locator('#page-body .in-item[data-run]').count(), 1, '按历史 workflowId 过滤仍能命中');
     noErrors(ctx);
   } finally { await ctx.page.close(); }
 }
@@ -2905,7 +3094,11 @@ const SCENARIOS = [
     ['SCN-0004-T19', '正', '单条隐藏已结束运行后默认列表与 Tab 计数同步', scn0004T19],
     ['SCN-0004-T20', '正', '显示已隐藏后出现隐藏标签并可取消隐藏', scn0004T20],
     ['SCN-0004-T21', '正', '批量隐藏所选只提交已结束且未隐藏的运行', scn0004T21],
-    ['SCN-0004-T22', '反', '非终态运行无隐藏入口；409 提示且列表保持原样', scn0004T22]
+    ['SCN-0004-T22', '反', '非终态运行无隐藏入口；409 提示且列表保持原样', scn0004T22],
+    ['SCN-0004-T23', '正', '列表首行显示提交内容摘要，长诉求单行省略且不暴露原文尾部', scn0004T23],
+    ['SCN-0004-T24', '正', '两行条目保留执行元信息与操作入口；桌面宽度下按钮不裁切、整页无横向滚动', scn0004T24],
+    ['SCN-0004-T25', '正', '空/缺失摘要显示占位，按状态保留确认、继续、终止、隐藏入口', scn0004T25],
+    ['SCN-0004-T26', '反', '列表不为提示词逐条请求运行详情，缺摘要时只显示占位', scn0004T26]
   ]],
   ['SCN-0022', '执行中确认点（MCP confirmation_request）', [
     ['SCN-0022-T1', '正', '按 verdict.kind 识别执行中确认点并渲染问题/上下文/选项', scn0022T1],

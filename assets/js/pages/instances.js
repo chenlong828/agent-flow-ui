@@ -205,19 +205,15 @@ function render() {
     '<div class="in-toolbar">' +
       '<label class="in-toggle"><input type="checkbox" id="in-show-hidden"' + (state.showHidden ? ' checked' : '') +
         '> 显示已隐藏</label>' +
+      '<label class="in-toggle" title="全选可隐藏的运行"><input type="checkbox" id="in-check-all" aria-label="全选可隐藏的运行"> 全选可隐藏</label>' +
       '<button class="btn sm primary" id="in-hide-selected" style="' + (selectedCount ? '' : 'display:none') + '">' +
         icon('x', 12) + '<span id="in-hide-label">隐藏所选（' + selectedCount + '）</span></button>' +
     '</div>' +
-    DF.table(
-      [
-        { t: '<input type="checkbox" id="in-check-all" aria-label="全选可隐藏的运行">', s: 'class="in-check"' },
-        '运行', '工作流 / 版本', '执行节点', '当前节点', '状态', '耗时', '开始时间', '操作'
-      ],
-      list.length ? list.map(rowHTML) : ['<tr><td colspan="9"><div class="empty"><div class="e-ic">🗂</div>' +
+    (list.length
+      ? '<div class="in-list" id="in-list">' + list.map(itemHTML).join('') + '</div>'
+      : '<div class="empty"><div class="e-ic">🗂</div>' +
         (state.runs.length ? '暂无该状态下的运行' : '还没有运行记录') +
-        '<br><span class="sub">可从右上角「发起运行」启动一个工作流</span></div></td></tr>'],
-      { wrapCls: 'in-list' }
-    );
+        '<br><span class="sub">可从右上角「发起运行」启动一个工作流</span></div>');
 
   document.getElementById('in-tabs').onclick = function (e) {
     const t = e.target.closest('.tab');
@@ -267,7 +263,16 @@ function updateSelectionUI() {
   checkAll.indeterminate = !checkAll.checked && boxes.some(function (cb) { return cb.checked; });
 }
 
-function rowHTML(run) {
+/** 列表元信息单元：标签用灰字，值保留运行 ID 链接、状态标签等已有 HTML。 */
+function metaHTML(label, valueHTML) {
+  return '<span class="in-meta"><span class="in-k">' + esc(label) + '</span>' + valueHTML + '</span>';
+}
+
+function intentPreview(run) {
+  return typeof run.intentPreview === 'string' ? run.intentPreview.trim() : '';
+}
+
+function itemHTML(run) {
   const active = ACTIVE_STATES.indexOf(run.state) >= 0;
   const confirmable = run.state === 'waiting_confirm';
   const resumable = run.state === 'waiting_resume';
@@ -279,22 +284,31 @@ function rowHTML(run) {
   if (canHide) act += '<button class="btn sm" data-act="hide" data-id="' + esc(run.runId) + '">隐藏</button>';
   if (run.hidden) act += '<button class="btn sm" data-act="unhide" data-id="' + esc(run.runId) + '">取消隐藏</button>';
   const archive = run.archiveState && run.archiveState !== 'none'
-    ? '<div class="sub">' + esc(ARCHIVE_STATE[run.archiveState] || run.archiveState) + '</div>' : '';
+    ? '<span class="sub">' + esc(ARCHIVE_STATE[run.archiveState] || run.archiveState) + '</span>' : '';
   const hiddenTag = run.hidden ? tag('已隐藏', 'gray') : '';
-  return '<tr data-run="' + esc(run.runId) + '"' + (confirmable ? ' class="row-warn"' : '') + '>' +
-    '<td class="in-check">' + (canHide
-      ? '<input type="checkbox" class="in-row-check" data-check="' + esc(run.runId) + '" aria-label="选择运行 ' +
-        esc(shortId(run.runId)) + '"' + (state.selected.has(run.runId) ? ' checked' : '') + '>'
-      : '') + '</td>' +
-    '<td><a class="rowlink" data-act="view" data-id="' + esc(run.runId) + '" href="javascript:void(0)" title="' + esc(run.runId) + '">' + esc(shortId(run.runId)) + '</a></td>' +
-    '<td>' + esc(wfLabel(run)) + '<div class="sub">r' + esc(run.workflowRevision) + '</div></td>' +
-    '<td>' + (run.clientId ? '<span class="mono">' + esc(run.clientId) + '</span>' : '<span class="sub">—</span>') + '</td>' +
-    '<td>' + (run.currentNodeId ? '<span class="mono">' + esc(run.currentNodeId) + '</span>' : '<span class="sub">—</span>') +
-      (confirmable ? '<div class="sub">等待人工确认</div>' : resumable ? '<div class="sub">超时，等待继续</div>' : '') + '</td>' +
-    '<td>' + stateTag(run) + hiddenTag + archive + '</td>' +
-    '<td>' + esc(fmtDuration(run)) + '</td>' +
-    '<td class="sub">' + esc(fmtTime(run.startedAt)) + '</td>' +
-    '<td style="white-space:nowrap">' + act + '</td></tr>';
+  const preview = intentPreview(run);
+  const promptHTML = preview
+    ? '<span class="in-prompt-text" title="' + esc(preview) + '">' + esc(preview) + '</span>'
+    : '<span class="in-prompt-text in-prompt-empty">未记录提交内容</span>';
+  const statusHTML = '<span class="in-status">' + stateTag(run) + hiddenTag + archive + '</span>';
+  return '<div class="in-item' + (confirmable ? ' row-warn' : '') + '" data-run="' + esc(run.runId) + '">' +
+    '<div class="in-item-head">' +
+      '<span class="in-item-check">' + (canHide
+        ? '<input type="checkbox" class="in-row-check" data-check="' + esc(run.runId) + '" aria-label="选择运行 ' +
+          esc(shortId(run.runId)) + '"' + (state.selected.has(run.runId) ? ' checked' : '') + '>'
+        : '') + '</span>' +
+      '<span class="in-prompt-tag">提交内容</span>' + promptHTML +
+    '</div>' +
+    '<div class="in-item-body">' +
+      metaHTML('运行', '<a class="rowlink" data-act="view" data-id="' + esc(run.runId) + '" href="javascript:void(0)" title="' + esc(run.runId) + '">' + esc(shortId(run.runId)) + '</a>') +
+      metaHTML('工作流', esc(wfLabel(run)) + ' <span class="sub">r' + esc(run.workflowRevision) + '</span>') +
+      metaHTML('执行节点', run.clientId ? '<span class="mono">' + esc(run.clientId) + '</span>' : '<span class="sub">—</span>') +
+      metaHTML('当前节点', run.currentNodeId ? '<span class="mono">' + esc(run.currentNodeId) + '</span>' : '<span class="sub">—</span>') +
+      metaHTML('状态', statusHTML) +
+      metaHTML('耗时', esc(fmtDuration(run))) +
+      metaHTML('开始', esc(fmtTime(run.startedAt))) +
+      '<span class="in-actions">' + act + '</span>' +
+    '</div></div>';
 }
 
 /* ---------------- 操作 ---------------- */

@@ -154,8 +154,84 @@ for (const k of Object.keys(MOCK)) {
   }
   resetRuns();
 
+  function runIntent(run) {
+    return typeof run.intentMarkdown === 'string' ? run.intentMarkdown : '# 启动意图\n\n创建 hello.txt。\n';
+  }
+  function stripPreviewBlockPrefixes(line) {
+    var current = line.replace(/^\s{0,3}(?:>\s?)+/, '');
+    while (true) {
+      var next = current
+        .replace(/^\s{0,3}#{1,6}(?:\s+|$)/, '')
+        .replace(/^\s{0,3}(?:[-*+]|\d{1,9}[.)])\s+/, '')
+        .replace(/^\[[ xX]\]\s+/, '');
+      if (next === current) return current;
+      current = next;
+    }
+  }
+  function stripPreviewInlineMarkup(line) {
+    return line
+      .replace(/<!--.*?-->/g, ' ')
+      .replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/g, '$1')
+      .replace(/<([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})>/g, '$1')
+      .replace(/<\/?[A-Za-z][^>]*>/g, '')
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/!\[([^\]]*)\]\[[^\]]*\]/g, '$1')
+      .replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1')
+      .replace(/`+([^`]*?)`+/g, '$1')
+      .replace(/`/g, '')
+      .replace(/~~(.+?)~~/g, '$1')
+      .replace(/(\*\*\*|___)(.+?)\1/g, '$2')
+      .replace(/(\*\*|__)(.+?)\1/g, '$2')
+      .replace(/\*([^*\n]+?)\*/g, '$1')
+      .replace(/(?<![\p{L}\p{N}_])_([^_\n]+?)_(?![\p{L}\p{N}_])/gu, '$1');
+  }
+  function isPreviewHorizontalRule(line) {
+    return /^\s{0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/.test(line);
+  }
+  function isPreviewTableSeparator(line) {
+    return /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line);
+  }
+  function truncatePreview(text) {
+    if (Array.from(text).length <= 160) return text;
+    var limit = 159;
+    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+      var segmenter = new Intl.Segmenter('zh', { granularity: 'grapheme' });
+      var used = 0;
+      var output = '';
+      for (var part of segmenter.segment(text)) {
+        var count = Array.from(part.segment).length;
+        if (used + count > limit) break;
+        used += count;
+        output += part.segment;
+      }
+      return output + '…';
+    }
+    return Array.from(text).slice(0, limit).join('') + '…';
+  }
+  function intentPreviewOf(markdown) {
+    if (String(markdown).trim() === '') return '';
+    var normalized = String(markdown).replace(/\r\n?/g, '\n');
+    var lines = [];
+    var inFence = false;
+    for (var rawLine of normalized.split('\n')) {
+      if (/^\s{0,3}(?:`{3,}|~{3,})/.test(rawLine)) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) {
+        lines.push(rawLine);
+        continue;
+      }
+      if (isPreviewHorizontalRule(rawLine) || isPreviewTableSeparator(rawLine)) continue;
+      lines.push(stripPreviewInlineMarkup(stripPreviewBlockPrefixes(rawLine)));
+    }
+    var cleaned = lines.join(' ').replace(/\s+/g, ' ').trim();
+    var collapsed = normalized.replace(/\s+/g, ' ').trim();
+    return truncatePreview(cleaned === '' ? collapsed : cleaned);
+  }
   function runSummary(run) {
-    return {
+    var summary = {
       runId: run.runId, workflowId: run.workflowId,
       workflowName: run.workflowName || '研发四阶段主流程',
       workflowRevision: run.workflowRevision,
@@ -163,13 +239,16 @@ for (const k of Object.keys(MOCK)) {
       clientId: run.clientId, instanceId: run.instanceId,
       state: run.state, outcome: run.outcome, currentNodeId: run.currentNodeId,
       archiveState: run.archiveState, hidden: Boolean(run.hidden),
-      createdAt: run.createdAt, startedAt: run.startedAt, finishedAt: run.finishedAt
+      createdAt: run.createdAt, startedAt: run.startedAt, finishedAt: run.finishedAt,
+      intentPreview: intentPreviewOf(runIntent(run))
     };
+    if (run.omitIntentPreview) delete summary.intentPreview;
+    return summary;
   }
   function runDetail(run) {
     return Object.assign(runSummary(run), {
       workspacePath: run.workspacePath, taskSpacePath: run.taskSpacePath,
-      intentMarkdown: typeof run.intentMarkdown === 'string' ? run.intentMarkdown : '# 启动意图\n\n创建 hello.txt。\n',
+      intentMarkdown: runIntent(run),
       autoConfirm: run.autoConfirm,
       finalMessage: run.finalMessage, error: run.error, graph: run.graph || null, nodes: run.nodes.slice()
     });

@@ -4,12 +4,12 @@ module: instances
 status: verified
 flow: control-instance
 scenario: SCN-0004
-updated: 2026-12-10
+updated: 2026-12-19
 ---
 
 # SCN-0004 运行实例监控与发起运行（B4 live）
 
-> 需求：`REQ-0019`（取代 `REQ-0004`）；节点详情交互调整见 `REQ-0020`；多轮历史查看见 `REQ-0021`；发起运行的工作区路径历史见 `REQ-0024`；超时节点继续执行见 `REQ-0025`；资产删除后的运行快照见 `REQ-0027`；发起运行记住最近选择见 `REQ-0035`；隐藏已结束运行见 `REQ-0036`。
+> 需求：`REQ-0019`（取代 `REQ-0004`）；节点详情交互调整见 `REQ-0020`；多轮历史查看见 `REQ-0021`；发起运行的工作区路径历史见 `REQ-0024`；超时节点继续执行见 `REQ-0025`；资产删除后的运行快照见 `REQ-0027`；发起运行记住最近选择见 `REQ-0035`；隐藏已结束运行见 `REQ-0036`；列表提交内容摘要与两行条目见 `REQ-0039`。
 
 ## 入口
 
@@ -19,7 +19,7 @@ updated: 2026-12-10
 
 ## 运行序
 
-1. 打开列表：并发加载 `GET /runs?limit=200` 与 `GET /workflows?limit=200`；按状态分组渲染五个 Tab（全部 / 进行中 / 等待人工确认 / 等待继续 / 已结束），工作流名优先取 `RunSummary.workflowName`，缺省才在页面侧 join；行内操作随状态出现：详情、去确认（`waiting_confirm`）、去继续（`waiting_resume`）、终止（非终态）。
+1. 打开列表：并发加载 `GET /runs?limit=200` 与 `GET /workflows?limit=200`；按状态分组渲染五个 Tab（全部 / 进行中 / 等待人工确认 / 等待继续 / 已结束），工作流名优先取 `RunSummary.workflowName`，缺省才在页面侧 join；每条运行渲染为两行条目：第一行是「提交内容」与 `RunSummary.intentPreview` 单行摘要（超长省略，空/缺失显示「未记录提交内容」），第二行是运行 ID、工作流/版本、执行节点、当前节点、状态、耗时、开始时间与按状态出现的操作（详情、去确认、去继续、终止、隐藏/取消隐藏）；全选可隐藏位于工具条。列表只发一次 `GET /runs`，不得为摘要逐条请求详情。
 2. 发起运行：工作流下拉按最近成功发起排序并默认选中最近一次；选执行 Harness（`/harnesses` 中 `enabled && clientId`）后，工作区路径默认带出该执行节点最近一条，可手输绝对路径或从最近 10 条下拉中选择、用小叉删除单条，切换 Harness 时路径改写为新节点最近一条（无历史则清空）；在 Milkdown 编辑器写启动意图，可勾选「记录本次启动意图」；可选在「初始资料（图片）」粘贴/拖放/选择图片，点「发起运行」时才上传并随 `inputs` 绑定（`REQ-0029` / `SCN-0024`）。提交 `POST /workflows/{id}/runs`，成功后把本次工作流、路径（按 `clientId`）置顶记入本机，并按勾选状态保存意图，随后跳转详情（`REQ-0035`）。
 3. 详情：`GET /runs/{id}`；有 `RunDetail.graph` 时直接按 `toEditorGraph` 布局，标题用 `RunSummary.workflowName`，不再请求 `GET /workflows/{workflowId}`；`run.graph` 缺失时才回退 `GET /workflows/{workflowId}`，回退也失败则显示「该运行没有可用的图快照」占位。轨迹图占满内容区，画布颜色取 `run.nodes` 中该节点最大 `visit`；单击节点只切换选中高亮，双击节点打开 90% × 90% 弹层（`DF.modal size:'screen'`，窗口 resize 重算，内容超出在弹层主体内滚动，Esc/遮罩/× 关闭）。同一节点按 `nodeId + visit` 保留全部执行轮次：多轮时弹层显示「最新 · 第 N 轮 / 第 N-1 轮…」Tab，默认最新轮；切到历史轮显示该轮的状态、消息、判定结论、错误与会话日志，历史轮只读。节点消息与确认说明按 Markdown 渲染，不再提供二次「全屏」；非终态每 5s 轮询，弹层打开时按最新数据重绘（停留在最新则跟随新轮，停留在历史则保持）。
 4. 人工确认：双击 `waiting_confirm` 节点，弹层顶部出现橙色卡片；节点「专家」优先显示 `RunNodeView.expertName`，没有快照时才查当前专家列表，仍无则显示「—」而不显示裸 UUID；仅最新轮可提交，批准/驳回提交 `POST /runs/{id}/nodes/{nodeId}/decision`，成功后刷新详情，节点状态与 run 状态由后端推进。
@@ -28,22 +28,22 @@ updated: 2026-12-10
 7. 资产删除兼容：工作流/专家/Harness 的删除确认框都说明未结束的运行会阻止删除；删除只被终态 run 引用的资产成功后，历史运行仍可用 `RunDetail.graph` 与 `workflowName` 打开；删除被活跃 run 引用的资产返回 409 `referenced`，前端按 `details.references` 中 `type="run"` 提示「有未结束的运行」并保留当前列表/对话框，不自动取消运行。
 8. 隐藏已结束运行：默认列表请求不传 `hidden`，只显示未隐藏运行；对 `done && hidden=false` 行显示「隐藏」并二次确认，确认后提交 `PATCH /api/v1/runs {runIds:[id], hidden:true}`，成功后重新拉当前列表与 Tab 计数，行从默认列表消失。勾选若干终态行后工具栏出现「隐藏所选（N）」，一次提交 `{runIds, hidden:true}`；勾选集合只含 `done && !hidden` 行，刷新、切 Tab、切换可见性后清空。打开「显示已隐藏」后请求带 `hidden=all`，已隐藏行显示「已隐藏」标签，操作列变为「取消隐藏」，提交 `hidden:false` 后仍留在当前列表并去掉标签；详情页副标题显示「已隐藏」。Tab 与显隐开关写入 URL 并互相保留筛选条件。
 
-失败路径：损坏或版本不符的路径历史按空历史处理，其他 `clientId` 的历史不得进入当前下拉，删除历史不得改写输入框；工作流/意图偏好损坏或版本不符时回落到接口原顺序与未勾选空正文，不得阻塞发起；未勾选「记录本次启动意图」时不得保存本次意图正文；未双击节点不出现节点详情；历史轮次不出现人工确认入口；取消终止确认不改状态；驳回未填意见被前端拦住；非 `waiting_confirm` 节点不出现确认卡片；非 `waiting_resume` 节点不出现继续入口；续跑 `409` 按 reason 提示并保留等待态、不伪造成功，`503` 保留按钮；`run_not_found` 显示「运行不存在或已删除」且不回落夹具；发起运行缺 Harness/路径/意图时前端不提交；有 `run.graph` 时不得再请求 `GET /workflows/{id}`；`run.graph` 与回退工作流都没有时显示无图占位而不是整页错误；专家已删除时不得显示裸 UUID；删除 409 含 run 时必须提示「有未结束的运行」且不删除；非终态运行不得出现隐藏入口或勾选框；隐藏 `409 run_not_done` 提示「运行尚未结束，不能隐藏」并刷新列表、不自动重试，`404` 提示「运行不存在或已被清理」并刷新；隐藏失败不得把行从列表移除。
+失败路径：损坏或版本不符的路径历史按空历史处理，其他 `clientId` 的历史不得进入当前下拉，删除历史不得改写输入框；工作流/意图偏好损坏或版本不符时回落到接口原顺序与未勾选空正文，不得阻塞发起；未勾选「记录本次启动意图」时不得保存本次意图正文；`intentPreview` 缺失或为空时只显示「未记录提交内容」，不得渲染 `undefined`、不得回调详情、不得伪造摘要；列表不得为提示词向 `GET /runs/{id}` 产生 N+1 请求；未双击节点不出现节点详情；历史轮次不出现人工确认入口；取消终止确认不改状态；驳回未填意见被前端拦住；非 `waiting_confirm` 节点不出现确认卡片；非 `waiting_resume` 节点不出现继续入口；续跑 `409` 按 reason 提示并保留等待态、不伪造成功，`503` 保留按钮；`run_not_found` 显示「运行不存在或已删除」且不回落夹具；发起运行缺 Harness/路径/意图时前端不提交；有 `run.graph` 时不得再请求 `GET /workflows/{id}`；`run.graph` 与回退工作流都没有时显示无图占位而不是整页错误；专家已删除时不得显示裸 UUID；删除 409 含 run 时必须提示「有未结束的运行」且不删除；非终态运行不得出现隐藏入口或勾选框；隐藏 `409 run_not_done` 提示「运行尚未结束，不能隐藏」并刷新列表、不自动重试，`404` 提示「运行不存在或已被清理」并刷新；隐藏失败不得把行从列表移除。
 
 ## 不可变引用
 
-- B4 `RunSummary` / `RunDetail` / `RunNodeView` 字段与状态闭集（`CMP-run-data` §2）；资产删除场景额外依赖 `RunSummary.workflowName`/`harnessName`、`RunDetail.graph`、`RunNodeView.expertName` 与删除 409 `details.references` 的 `type="run"`；隐藏场景额外依赖 `RunSummary`/`RunDetail.hidden` 与 `PATCH /api/v1/runs {runIds, hidden}`（400/404/409 错误体）。
+- B4 `RunSummary` / `RunDetail` / `RunNodeView` 字段与状态闭集（`CMP-run-data` §2）；列表摘要额外依赖 `RunSummary.intentPreview`（≤160 个 Unicode 码点的单行纯文本；完整原文仍只在 `RunDetail.intentMarkdown`）；资产删除场景额外依赖 `RunSummary.workflowName`/`harnessName`、`RunDetail.graph`、`RunNodeView.expertName` 与删除 409 `details.references` 的 `type="run"`；隐藏场景额外依赖 `RunSummary`/`RunDetail.hidden` 与 `PATCH /api/v1/runs {runIds, hidden}`（400/404/409 错误体）。
 - API-42–API-47 的路径、错误码与 `If-Match` 无关（运行编排不使用 revision 头）；API-54 `resumeRunNode` 无请求体，成功返回 `RunDetail`，`409 invalid_state` 的 `details.reason` 用于区分续跑失败原因。图片初始资料的 `API-55`–`API-58` 由 `SCN-0024` 引用，本场景只在无图启动时不带 `inputs`。
 - `DF.renderShell`、`DF.modal`、`DF.tag`、`DF.fmtDur`、`DF.fmtClock` 的展示语义。
 - Milkdown 适配层 `shared/markdown-editor.js` 的 `mountMarkdown/destroyMarkdown`。
 
 ## 测试
 
-执行层：Playwright WebKit + 本地静态 HTTP + fake B1/B3（运行接口由 `tools/fake-b1.js` 的 run 夹具提供，工作流由 `tools/fake-b3.js` 提供；多轮夹具与隐藏/409 夹具由 `addRunFixture` 注入并配套自定义工作流图）。逻辑层：`node --test tests/shared`（偏好键的校验、排序、封顶与损坏回落；`setVisibility` 的 PATCH 请求体与可见性错误文案）。可执行：`node tools/verify-m1-scenarios.js SCN-0004`。最近一次执行：2026-12-10，22/22 通过；`tests/shared` 38/38 通过。
+执行层：Playwright WebKit + 本地静态 HTTP + fake B1/B3（运行接口由 `tools/fake-b1.js` 的 run 夹具提供，工作流由 `tools/fake-b3.js` 提供；多轮夹具与隐藏/409 夹具由 `addRunFixture` 注入并配套自定义工作流图；`intentPreview` 夹具按后端同源规则生成）。逻辑层：`node --test tests/shared`（偏好键的校验、排序、封顶与损坏回落；`setVisibility` 的 PATCH 请求体与可见性错误文案）。可执行：`node tools/verify-m1-scenarios.js SCN-0004`。最近一次执行：2026-12-19，26/26 通过；`tests/shared` 通过；真实 dev 环境已核对 `GET /runs` 返回 `intentPreview` 且页面正常渲染。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
-| SCN-0004-T1 | 正 | 列表 5 行；Tab 计数 全部5 / 进行中1 / 等待人工确认1 / 等待继续1 / 已结束2；执行节点列显示 `client-stub-01`；`waiting_resume` 行显示「执行超时，等待继续」 | `tools/verify-m1-scenarios.js#scn0004T1` |
+| SCN-0004-T1 | 正 | 列表 5 个条目；Tab 计数 全部5 / 进行中1 / 等待人工确认1 / 等待继续1 / 已结束2；执行节点显示 `client-stub-01`；`waiting_resume` 条目显示「执行超时，等待继续」 | `tools/verify-m1-scenarios.js#scn0004T1` |
 | SCN-0004-T2 | 正 | 详情画布 3 个节点，成功 1 / 等待人工 1，无右侧面板；双击节点打开 90% × 90% 弹层（宽度/高度与视口 90% 误差 ≤2px），确认卡片与「请确认方案」可见且按 Markdown 渲染；Tab 可切到会话日志；视口压到 500px 后弹层重算高度、内容超高时由弹层主体滚动；无二次全屏入口；Esc 关闭；暂停按钮 disabled | `tools/verify-m1-scenarios.js#scn0004T2` |
 | SCN-0004-T3 | 正 | 双击节点后空意见驳回被拦（保留卡片）；填意见后批准 → 成功节点 2、运行中节点 1，run 回到「运行中」 | `tools/verify-m1-scenarios.js#scn0004T3` |
 | SCN-0004-T4 | 反 | 双击节点后节点消息按 Markdown 渲染（标题 + 2 条列表）且无全屏按钮；关闭弹层后取消终止确认仍为「运行中」且终止入口仍在；再次终止后状态「已终止」且终止入口消失 | `tools/verify-m1-scenarios.js#scn0004T4` |
@@ -65,3 +65,7 @@ updated: 2026-12-10
 | SCN-0004-T20 | 正 | 默认列表不出现已隐藏运行；打开「显示已隐藏」后 URL 带 `hidden=1`、行数恢复，已隐藏行显示「已隐藏」标签且没有隐藏入口/勾选框；点「取消隐藏」只提交 `hidden:false`，行保留且标签消失，恢复勾选框 | `tools/verify-m1-scenarios.js#scn0004T20` |
 | SCN-0004-T21 | 正 | 全选只覆盖 2 条已结束且未隐藏的行；逐条勾选后出现「隐藏所选（2）」，确认后一次提交两个 `runId` 与 `hidden:true`；成功后剩 3 行、全部计数为 3、勾选清空且按钮收起 | `tools/verify-m1-scenarios.js#scn0004T21` |
 | SCN-0004-T22 | 反 | 非终态行没有隐藏按钮也没有勾选框；对已结束行提交时后端返回 409 `run_not_done`，toast 提示「运行尚未结束，不能隐藏」，只发一次请求、不自动重试，刷新后列表仍为 6 行且不出现「已隐藏」标签 | `tools/verify-m1-scenarios.js#scn0004T22` |
+| SCN-0004-T23 | 正 | 每条运行第一行有「提交内容」标签与 `RunSummary.intentPreview`；300 字诉求的预览单行省略（`scrollWidth > clientWidth`）、以 `…` 结尾且不暴露原文尾部；普通诉求仍显示其摘要 | `tools/verify-m1-scenarios.js#scn0004T23` |
+| SCN-0004-T24 | 正 | 每条运行分第一行摘要与第二行元信息两行；第二行含运行、工作流/版本、执行节点、当前节点、状态、耗时、开始时间与操作按钮；1440/1024 视口下按钮不越出条目、整页无横向滚动；全选可隐藏位于工具条且只覆盖可隐藏行 | `tools/verify-m1-scenarios.js#scn0004T24` |
+| SCN-0004-T25 | 正 | `intentPreview` 为空或字段缺失时显示「未记录提交内容」，不渲染 `undefined`；等待确认/等待继续/终态条目仍分别保留去确认、去继续/终止、隐藏等状态入口 | `tools/verify-m1-scenarios.js#scn0004T25` |
+| SCN-0004-T26 | 反 | 初始加载只有一次 `GET /runs`，不为提示词发任何 `GET /runs/{id}`；缺摘要时只显示占位 | `tools/verify-m1-scenarios.js#scn0004T26` |

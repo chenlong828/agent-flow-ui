@@ -6,7 +6,26 @@
 <title>运行实例 · AgentFlow</title>
 <link rel="stylesheet" href="../assets/css/main.css">
 <style>
-.in-list .tbl td{vertical-align:middle;}
+/* 运行列表：每条运行一个两行条目；第一行提交内容，第二行元信息与操作 */
+.in-list{display:flex;flex-direction:column;gap:10px;}
+.in-item{background:var(--c-panel);border:1px solid var(--c-line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;}
+.in-item.row-warn{background:#fff8f1;border-color:#fed7aa;}
+.in-item-head{display:flex;align-items:flex-start;gap:10px;padding:10px 14px 8px;}
+.in-item-check{width:16px;flex:0 0 16px;padding-top:3px;}
+.in-item-check input{margin:0;cursor:pointer;}
+.in-prompt-tag{flex:0 0 auto;font-size:11px;line-height:20px;padding:0 7px;border-radius:4px;background:var(--c-primary-bg);color:var(--c-primary);font-weight:600;}
+.in-prompt-text{flex:1;min-width:0;font-size:13px;line-height:22px;color:var(--t-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.in-prompt-empty{color:var(--t-3);}
+.in-item-body{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:7px 14px 9px;border-top:1px dashed var(--c-line);background:#fcfdff;}
+.in-item.row-warn .in-item-body{background:#fff3e6;}
+.in-meta{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;font-size:12px;color:var(--t-2);overflow-wrap:anywhere;}
+.in-meta .in-k{flex:0 0 auto;font-size:11px;color:var(--t-3);}
+.in-meta .sub{font-size:11px;color:var(--t-3);}
+.in-item .rowlink{color:var(--t-1);font-weight:600;cursor:pointer;}
+.in-item .rowlink:hover{color:var(--c-primary);}
+.in-status{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.in-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-left:auto;}
+.in-actions .btn{white-space:nowrap;}
 .in-prog{display:flex;align-items:center;gap:8px;min-width:150px;}
 .in-prog .progress{flex:1;}
 .in-new-row{margin-top:6px;}

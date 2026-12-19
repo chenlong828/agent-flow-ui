@@ -2,7 +2,7 @@
 layer: design
 module: global
 status: current
-updated: 2026-12-11
+updated: 2026-12-19
 ---
 
 # 系统架构（现行真相）
@@ -27,7 +27,7 @@ updated: 2026-12-11
 | `CMP-ui-shell` | 13 页公共外壳 | `assets/js/ui.js` | 顶栏、左侧导航、面包屑/页头、用户区、待确认角标、字号缩放、`DF.*` 原语 |
 | `CMP-workflow-list` | `pages/workflow-list.html` | `workflow-list.js` | B3 工作流列表、筛选、统计、新建向导/复制/改名/删除/导入导出；无运行入口 |
 | `CMP-workflow-editor` | `pages/workflow-editor.html?id=` | `workflow-editor.js` + `workflow/views/*` + `workflow/expert-picker.js` | 画布阶段/节点/边编辑、双击 90% 属性弹层、专家卡片与选择弹层、本地校验、手动保存、DSL 预览与导出；无发布/版本/运行 |
-| `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径与全窗口阅读、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentMarkdown）、按轮会话日志下载；后端未提供的控制入口置灰 |
+| `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表（提交内容摘要与两行条目）、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径与全窗口阅读、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentPreview）、按轮会话日志下载；后端未提供的控制入口置灰 |
 | `CMP-run-files` | `instance-detail.html` 节点弹层/页头任务文件 | `run/views/files.js` | 运行任务文件只读浏览：根切换、面包屑、目录懒加载、Markdown/文本/二进制/截断预览、全窗口阅读（100% 视口、列表可折叠） |
 | `CMP-run-session` | `instance-detail.html` 节点弹层执行会话 | `run/views/session.js` | 执行会话只读：详情、历史事件、`EventSource` 实时追加、raw 下载；无 sessionId |
 | `CMP-skills` | `pages/skills.html` + `pages/skill-detail.html?id=&mode=` | `skills.js`、`skill-detail.js`、`skill-common.js`、`skill-detail-markdown.js`、共享面板 `skill-panel*.js` | Skill 列表、筛选、启停、删除、引用方；专门页只做外壳，查看/编辑/新建由共享面板 `SKP` 承接（正文用 Milkdown 渲染、编辑走草稿），专家弹层复用同一面板 |
@@ -142,7 +142,7 @@ updated: 2026-12-11
 | 数据 | 写入口 | 读方 | 存储 | 一致性/复位 |
 |---|---|---|---|---|
 | B3 Workflow + Definition | `CMP-workflow-list`、`CMP-workflow-editor`（经 `workflow/data`） | 列表、编辑器、运行详情（只读图） | B3 PostgreSQL | revision + `If-Match`；`layout/viewport` 前端拥有/后端透传 |
-| B4 Run（列表/详情/决策） | 后端运行编排服务；页面只经 `run/data` 发起/终止/决策/续跑 | 运行列表、运行详情 | B4 PostgreSQL | 状态机在后端；页面不推断、不缓存；非终态（含 `waiting_resume`）5s 轮询；`workflowName`/`harnessName`/`graph`/`expertName` 为启动时冻结快照 |
+| B4 Run（列表/详情/决策） | 后端运行编排服务；页面只经 `run/data` 发起/终止/决策/续跑 | 运行列表、运行详情 | B4 PostgreSQL | 状态机在后端；页面不推断、不缓存；非终态（含 `waiting_resume`）5s 轮询；`workflowName`/`harnessName`/`graph`/`expertName` 为启动时冻结快照；`intentPreview` 是列表单行摘要（≤160 字符），完整 `intentMarkdown` 只在详情返回 |
 | `MOCK.workflows` | 无（只读夹具） | 实例页（MOCK） | 内存 | 工作流两页已切 B3，不再写夹具 |
 | `MOCK.instances` | 无（运行两页已切 B4） | 其余 MOCK 页的外壳角标演示数据 | 内存 | 只读夹具；刷新复位 |
 | `MOCK.workspaces` | `CMP-workspaces` | 列表、编辑器、实例、Key 绑定 | 内存 | 单写；刷新复位 |
@@ -183,7 +183,7 @@ updated: 2026-12-11
 | `CMP-workflow-editor` | ✓ | ✓ | `SCN-0019` verified（28/28） | — |
 | `CMP-workflow-data` | ✓ | — | `SCN-0018/0019` 页面路径 + 26 条纯逻辑 | — |
 | `CMP-run-data` | ✓ | — | `SCN-0004` 页面路径 | — |
-| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（18/18）+ `SCN-0022` verified（8/8）+ `SCN-0021` verified（15/15） | — |
+| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（26/26）+ `SCN-0022` verified（8/8）+ `SCN-0021` verified（15/15） | — |
 | `CMP-skills` | ✓ | ✓ | `SCN-0005` 4/4 + `SCN-0014` 5/5 + `SCN-0015` 4/4 + `SCN-0016` 4/4 + `SCN-0017` 4/4；引擎 29/29；`SCN-0013` 已废弃 | — |
 | `CMP-experts` | ✓ | ✓ | `SCN-0006` verified（4/4） | — |
 | `CMP-harnesses` | ✓ | ✓ | `SCN-0007` verified（4/4） | — |
