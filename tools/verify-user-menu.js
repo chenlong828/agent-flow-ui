@@ -1,5 +1,5 @@
 /* 引擎层冒烟（Playwright WebKit，无头）：SCN-0001 顶栏用户区「陈龙」+ 下拉菜单
- * 覆盖：12 页显示名 / 菜单弹出与切换 / 菜单项 / 位置与命中测试 / 登出确认（取消+确认）/ 最大字号兜底缩放路径
+ * 覆盖：16 页显示名 / 菜单弹出与切换 / 菜单项 / 位置与命中测试 / 登出确认（取消+确认）/ 最大字号兜底缩放路径
  * 运行（需 :3000 静态服务）:
  *   NODE_PATH=<playwright 依赖目录> PLAYWRIGHT_BROWSERS_PATH=<浏览器目录> node tools/verify-user-menu.js
  * 模块名可用 PLAYWRIGHT_MODULE 覆盖，默认 playwright-core。*/
@@ -8,8 +8,9 @@ import { loadPlaywright } from './playwright.js';
 const { webkit } = loadPlaywright();
 const BASE = process.env.BASE_URL || 'http://localhost:3000/pages/';
 const pages = ['workflow-list', 'workflow-editor', 'skills', 'experts', 'harnesses',
-               'tools', 'instances', 'instance-detail', 'analytics',
-               'workspaces', 'workspace-detail', 'keys'];
+               'harness-detail', 'tools', 'instances', 'instance-detail', 'analytics',
+               'client-workspaces', 'client-workspace-explorer', 'workspaces',
+               'workspace-detail', 'keys', 'skill-detail'];
 const queryParams = { 'workflow-editor': '?id=w1', 'instance-detail': '?id=INS-2042', 'workspace-detail': '?id=ws1&demo=1', analytics: '?demo=1', workspaces: '?demo=1', keys: '?demo=1' };
 let pass = 0, fail = 0;
 const ok = (cond, label) => { console.log((cond ? '  ✓ ' : '  ✗ ') + label); cond ? pass++ : fail++; };
@@ -20,7 +21,7 @@ const ok = (cond, label) => { console.log((cond ? '  ✓ ' : '  ✗ ') + label);
   let errs = [];
   page.on('pageerror', e => errs.push(e.message));
 
-  /* A. 全 12 页：右上角显示「陈龙」且页面无运行时错误 */
+  /* A. 全 16 页：右上角显示「陈龙」且页面无运行时错误 */
   console.log('A. 全站显示名与页面健康');
   for (const p of pages) {
     errs = [];

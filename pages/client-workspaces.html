@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工作区 · AgentFlow</title>
+<link rel="stylesheet" href="../assets/css/main.css">
+<style>
+  .cws-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .cws-toolbar select.inp { width:250px; }
+  .cws-toolbar .sp { flex:1; }
+  .cws-label { font-size:12px; color:var(--t-3); flex-shrink:0; }
+  .cws-client-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px 14px; background:var(--c-panel); border:1px solid var(--c-line); border-radius:var(--r); margin-bottom:12px; }
+  .cws-client-head .sp { flex:1; }
+  .cws-client-name { font-size:14px; font-weight:700; }
+  .cws-count { font-size:12px; color:var(--t-3); }
+  .cws-path { display:block; max-width:560px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--t-2); }
+  .cws-actions { white-space:nowrap; }
+  .cws-actions .btn { padding:2px 6px; }
+  .cws-empty { padding:28px 14px; }
+  .cws-empty .btn { margin:0 4px 4px 0; }
+  .cws-prompt { padding:34px 14px; text-align:center; color:var(--t-3); font-size:13px; }
+  .cws-form-err { color:var(--c-fail); font-size:12px; min-height:18px; margin-top:4px; }
+  @media (max-width: 1100px) { .cws-path { max-width:340px; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="../assets/js/pages/client-workspaces.js"></script>
+</body>
+</html>

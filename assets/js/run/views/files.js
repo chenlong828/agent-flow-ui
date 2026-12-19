@@ -7,7 +7,13 @@
 
 import { DF } from '../../ui.js';
 import { createRunData, errorText } from '../data.js';
-import { renderMarkdown } from '../../shared/markdown.js';
+import {
+  directoryTruncatedNoteHtml,
+  filePreviewBodyHtml,
+  filePreviewHeadHtml,
+  filePreviewNoteHtml,
+  hasPreviewContent
+} from '../../shared/file-preview.js';
 
 const { esc, icon } = DF;
 
@@ -18,30 +24,9 @@ const ROOTS = [
 
 const TYPE_ICON = { dir: 'folder', file: 'file', symlink: 'file', other: 'file' };
 
-function fmtDate(iso) {
-  const ms = iso ? Date.parse(iso) : NaN;
-  if (Number.isNaN(ms)) return '—';
-  const d = new Date(ms);
-  const p = (n) => String(n).padStart(2, '0');
-  return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-}
-
 function dirName(path) {
   const parts = String(path || '').split('/').filter(Boolean);
   return parts.length ? parts[parts.length - 1] : '';
-}
-
-function isMarkdown(file) {
-  if (!file) return false;
-  if (file.language === 'markdown') return true;
-  if (/^text\/markdown/i.test(file.contentType || '')) return true;
-  return /\.(md|markdown|mdx)$/i.test(file.name || file.path || '');
-}
-
-/** 只有可读文本/Markdown 能进入全窗口阅读；二进制、超大与无内容不显示入口。 */
-function hasPreviewContent(file) {
-  return !!file && file.content !== null && file.content !== undefined &&
-    file.reason !== 'binary' && file.reason !== 'too_large';
 }
 
 function shellHTML() {
@@ -345,32 +330,8 @@ function renderList(ctx) {
       '<span class="rf-meta">' + esc(entry.type === 'dir' ? '目录' : DF.fmtBytes(entry.sizeBytes)) + '</span>' +
     '</button>';
   }).join('');
-  if (state.truncated) html += '<div class="rf-note">目录条目超过 2000 条，仅显示前 2000 条。</div>';
+  if (state.truncated) html += directoryTruncatedNoteHtml();
   ctx.els.list.innerHTML = html;
-}
-
-function previewHead(file, selected) {
-  const name = file.name || dirName(selected.path) || '文件';
-  return '<div class="rf-ph"><b>' + esc(name) + '</b>' +
-    '<span class="rf-tags">' +
-      (file.language ? '<span class="rf-lang">' + esc(file.language) + '</span>' : '') +
-      '<span>' + esc(DF.fmtBytes(file.sizeBytes)) + '</span>' +
-      '<span>' + esc(fmtDate(file.modifiedAt)) + '</span>' +
-    '</span></div>';
-}
-
-function previewBody(file) {
-  if (file.reason === 'binary') {
-    return '<div class="empty rf-empty">二进制文件，暂不支持预览（' + esc(DF.fmtBytes(file.sizeBytes)) + '）</div>';
-  }
-  if (file.reason === 'too_large') {
-    return '<div class="empty rf-empty">文件超过 1 MiB 预览上限（' + esc(DF.fmtBytes(file.sizeBytes)) + '）</div>';
-  }
-  if (file.content === null || file.content === undefined) {
-    return '<div class="empty rf-empty">文件内容不可用</div>';
-  }
-  if (isMarkdown(file)) return '<div class="md-body rf-md">' + renderMarkdown(file.content) + '</div>';
-  return '<pre class="rf-pre"><code>' + esc(file.content) + '</code></pre>';
 }
 
 /** 入口只对有内容的当前文件显示；不传宿主回调时整条能力不可用。 */
@@ -400,8 +361,8 @@ function renderPreview(ctx) {
   }
   const file = state.file;
   if (!file) return;
-  const note = file.truncated ? '<div class="rf-note">文件超过 1 MiB，已截断显示。</div>' : '';
-  ctx.els.preview.innerHTML = previewHead(file, state.selected) + note + previewBody(file);
+  ctx.els.preview.innerHTML = filePreviewHeadHtml(file, dirName(state.selected.path)) +
+    filePreviewNoteHtml(file) + filePreviewBodyHtml(file);
 }
 
 function bindEvents(ctx) {

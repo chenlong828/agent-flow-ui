@@ -6,7 +6,7 @@
  * 做 6 项可机械判定的检查（覆盖 architecture.md 禁止边 1/3/4/5，并部分覆盖 6）：
  *  1. bff/** 只 import Node 内置或 bff 内相对文件；不引入 DF/MOCK/pages/assets。
  *  2. server.js 只做静态服务 + 把 /api/v1/* 与 /healthz 交给 bff.handle；不按 method 写业务路由。
- *  3. 四个 live 资产页（harnesses/tools/skills/experts）不得引用 MOCK。
+ *  3. live 资产页（harnesses/harness-detail/tools/skills/experts/client-workspaces/client-workspace-explorer）不得引用 MOCK。
  *  4. 页面 HTML 只能加载自己的页面 JS 或登记过的共享模块。
  *  5. 页面/公共 JS 不得硬编码 B1 地址（127.0.0.1:3100 / localhost:3100）。
  *  6. 受限共享模块只能被声明的页面加载：WSC→workspaces/workspace-detail；SK/SKILL_MD→skills/skill-detail；SKPM→experts/instance-detail。
@@ -73,7 +73,7 @@ else {
 }
 
 /* 3. live 页面不得引用 MOCK */
-const livePages = ['harnesses', 'tools', 'skills', 'experts'];
+const livePages = ['harnesses', 'harness-detail', 'tools', 'skills', 'experts', 'client-workspaces', 'client-workspace-explorer'];
 for (const slug of livePages) {
   const p = path.join(ROOT, 'assets', 'js', 'pages', `${slug}.js`);
   if (!fs.existsSync(p)) { err(`缺 live 页面脚本 assets/js/pages/${slug}.js`); continue; }

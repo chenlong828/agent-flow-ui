@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>客户端节点详情 · AgentFlow</title>
+<link rel="stylesheet" href="../assets/css/main.css">
+<style>
+  .hd-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .hd-top .sp { flex:1; }
+  .hd-client { font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--t-3); }
+  .hd-section { margin-bottom:12px; }
+  .hd-section .card-h .hd-h-act { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  .hd-bind { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .hd-bind .sp { flex:1; }
+  .hd-bind-k { font-size:11px; color:var(--t-3); flex-shrink:0; }
+  .hd-bind-v { font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--t-1); }
+  .hd-bind-note { font-size:12px; color:var(--t-2); line-height:1.7; }
+  .hd-ws .card-b { padding:0; }
+  .hd-ws .tbl-wrap { border:none; border-radius:0; box-shadow:none; }
+  .hd-ws .tbl td { padding:9px 14px; }
+  .hd-path { display:block; max-width:440px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--t-2); }
+  .hd-grid2 { display:grid; grid-template-columns:1.05fr .95fr; gap:12px; align-items:start; }
+  .hd-grid2 .card { margin-bottom:12px; }
+  .hd-note { font-size:12px; color:var(--t-3); line-height:1.7; }
+  .hd-empty { padding:22px 12px; }
+  .hd-retry { margin-top:8px; }
+  .hd-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  .hd-form-grid .full { grid-column:1 / -1; }
+  .ha-chips-box { display:flex; flex-direction:column; gap:8px; }
+  .ha-chips-add { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .ha-chips-add .lbl { font-size:11px; color:var(--t-3); flex-shrink:0; }
+  .ha-pchip { cursor:pointer; background:#eef2f7; }
+  .ha-pchip:hover { background:#e0e9f5; }
+  .ha-pchip.on { opacity:.4; cursor:default; }
+  .ha-chips-add input { width:190px; }
+  .ha-quota { display:flex; gap:16px; flex-wrap:wrap; }
+  .ha-quota .field { margin-bottom:0; min-width:180px; }
+  .hd-form-err { color:var(--c-fail); font-size:12px; min-height:18px; margin-top:6px; }
+  .hd-warn { color:var(--t-2); font-size:12px; line-height:1.7; }
+  @media (max-width:1100px) { .hd-grid2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="../assets/js/pages/harness-detail.js"></script>
+</body>
+</html>

@@ -16,7 +16,7 @@ const navLabels = (page) => page.locator('.sidebar .nav-item .lbl').allTextConte
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
 
-  /* T1 默认：三个 MOCK 页直达显示占位页，不渲染业务数据 */
+  /* T1 默认：四个 MOCK 页直达显示占位页，不渲染业务数据 */
   console.log('T1. 默认关闭：直达显示占位页');
   const targets = [
     { name: 'analytics', url: 'analytics.html' },
@@ -39,12 +39,13 @@ const navLabels = (page) => page.locator('.sidebar .nav-item .lbl').allTextConte
     ok(errors.length === 0, name + ' 无运行时错误' + (errors.length ? ' → ' + errors.join('; ') : ''));
   }
 
-  /* T2 默认：导航隐藏三项，用户区菜单与 live 页不受影响 */
+  /* T2 默认：导航只展示 live 项（两个演示入口隐藏），用户区菜单与 live 页不受影响 */
   console.log('T2. 默认关闭：导航隐藏');
   await page.goto(base + 'workflow-list.html', { waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
   let labels = await navLabels(page);
-  ok(labels.join('|') === '工作流|专家管理|Skill 库|Harness 管理|工具与集成|运行实例', '导航 6 项且不含三项 MOCK 页（' + labels.join('|') + '）');
+  ok(labels.join('|') === '工作流|专家管理|Skill 库|客户端节点|工具与集成|运行实例|工作区',
+    '默认导航 7 项：客户端节点与 live 工作区可见，旧 MOCK 工作区入口已移除（' + labels.join('|') + '）');
   const menu = await page.evaluate(() => {
     document.getElementById('df-user').click();
     const m = document.querySelector('.menu');
@@ -67,7 +68,8 @@ const navLabels = (page) => page.locator('.sidebar .nav-item .lbl').allTextConte
   const keyRows = await page.locator('#ky-list tbody tr').count();
   ok(keyRows > 0, 'Key 列表渲染 ' + keyRows + ' 行');
   labels = await navLabels(page);
-  ok(labels.length === 9 && labels.includes('效能看板'), '演示模式下导航恢复 9 项（' + labels.join('|') + '）');
+  ok(labels.length === 9 && labels.includes('效能看板') && labels.includes('工作区') && !labels.includes('工作区配置'),
+    '演示模式下导航共 9 项：恢复效能看板/Key，live 工作区保持可见（' + labels.join('|') + '）');
   await page.goto(base + 'analytics.html', { waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
   ok((await page.locator('.stat-card').count()) > 0, '同标签页进入效能看板仍为演示模式（KPI 卡已渲染）');

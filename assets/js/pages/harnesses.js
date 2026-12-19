@@ -142,7 +142,10 @@ import { API } from '../api.js';
       var dim = (!h.enabled || h.health === 'offline') ? ' class="ha-dim"' : '';
       return '<tr' + dim + '>' +
         '<td><span class="rowlink" data-act="detail" data-id="' + DF.esc(h.id) + '" title="查看详情">' +
-        DF.dot(dotColor(h)) + DF.esc(h.name) + '</span></td>' +
+        DF.dot(dotColor(h)) + DF.esc(h.name) + '</span>' +
+        '<div class="ha-client">' + (h.clientId
+          ? 'client ' + DF.esc(h.clientId)
+          : '<span class="sub">未绑定 client</span>') + '</div></td>' +
         '<td class="ha-type">' + DF.icon('server', 14) + ' ' + DF.esc(label(KIND_TXT, h.kind)) + '</td>' +
         '<td class="mono">' + DF.esc(h.address) + '</td>' +
         '<td>' + DF.esc(label(ACCESS_TXT, h.accessMode)) + '</td>' +
@@ -251,24 +254,9 @@ import { API } from '../api.js';
     };
   }
 
-  /* ---------------- 详情抽屉 ---------------- */
+  /* ---------------- 详情/编辑共用 ---------------- */
   function needsDetail(dto) {
     return !dto || dto.description === undefined || dto.createdAt === undefined;
-  }
-  function detailKv(d, opt) {
-    var desc = opt.loading ? '<span class="sub">加载中…</span>' :
-      (opt.error ? '—' : (DF.esc(d.description) || '—'));
-    var created = opt.loading ? '<span class="sub">加载中…</span>' :
-      (opt.error ? '—' : DF.esc(fmtIso(d.createdAt)));
-    return DF.kv([
-      ['名称', '<span class="ha-kv-name">' + DF.esc(d.name) + '</span>'],
-      ['类型', DF.icon('server', 14) + ' ' + DF.esc(label(KIND_TXT, d.kind))],
-      ['接入地址', '<span class="mono">' + DF.esc(d.address) + '</span>'],
-      ['接入方式', DF.esc(label(ACCESS_TXT, d.accessMode))],
-      ['描述', desc],
-      ['注册时间', created],
-      ['更新时间', DF.esc(fmtIso(d.updatedAt))]
-    ]);
   }
   function runtimeKv(d) {
     return DF.kv([
@@ -280,50 +268,6 @@ import { API } from '../api.js';
       ['引用工具', DF.esc(d.toolCount) + ' 个']
     ]);
   }
-  function detailReadHtml(d, opt) {
-    opt = opt || {};
-    var html = '';
-    if (opt.error) {
-      html += '<div class="warn-box" style="margin-bottom:12px">详情加载失败：' + DF.esc(opt.error) +
-        '（当前仅展示列表字段）</div>';
-    }
-    html += '<div class="section-title">① 基本信息<span class="line"></span></div>' + detailKv(d, opt);
-    html += '<div class="section-title">② 能力标签<span class="line"></span></div>' +
-      '<div class="ha-chips-box" data-tags>' + chipsHtml(d.tags) + '</div>';
-    html += '<div class="section-title">③ 配额<span class="line"></span></div>' +
-      DF.kv([
-        ['并发上限', DF.esc(d.concurrencyMax) + ' 个'],
-        ['排队策略', DF.esc(label(QUEUE_TXT, d.queuePolicy))]
-      ]);
-    html += '<div class="section-title">④ 运行状态<span class="line"></span></div>' + runtimeKv(d);
-    return html;
-  }
-  function openDetail(h) {
-    var current = h;
-    var loading = needsDetail(h);
-    DF.drawer.open({
-      title: 'Harness 详情 · ' + h.name,
-      width: 720,
-      body: detailReadHtml(h, { loading: loading }),
-      footer: '<button class="btn" data-foot="close">关闭</button>' +
-        '<button class="btn primary" data-foot="edit">' + DF.icon('edit', 14) + '编辑</button>',
-      onMount: function (b, close) {
-        var foot = b.closest('.drawer').querySelector('.d-foot'); // 页脚是 d-body 的兄弟节点，需向上取
-        foot.querySelector('[data-foot="close"]').onclick = close;
-        foot.querySelector('[data-foot="edit"]').onclick = function () { close(); openEdit(current); };
-        if (!loading) return;
-        API.get('harness', h.id).then(function (dto) {
-          current = dto;
-          upsert(dto);
-          b.innerHTML = detailReadHtml(dto, {});
-          render();
-        }).catch(function (err) {
-          b.innerHTML = detailReadHtml(current, { error: API.errorText(err) });
-          DF.toast('详情加载失败：' + API.errorText(err), 'err');
-        });
-      }
-    });
-  }
   function ensureDetail(dto) {
     if (!needsDetail(dto)) return Promise.resolve(dto);
     return API.get('harness', dto.id).then(function (full) {
@@ -332,7 +276,7 @@ import { API } from '../api.js';
     });
   }
 
-  /* ---------------- 编辑抽屉 ---------------- */
+  /* ---------------- 编辑弹窗 ---------------- */
   function editBody(d) {
     var html = '<div class="section-title">① 基本信息<span class="line"></span></div>';
     html += '<div class="ha-form-grid">' +
@@ -389,14 +333,14 @@ import { API } from '../api.js';
   function openEdit(h) {
     ensureDetail(h).then(function (full) {
       var tags = (full.tags || []).slice();
-      DF.drawer.open({
+      DF.modal.open({
         title: '编辑 Harness · ' + full.name,
         width: 720,
         body: editBody(full),
         footer: '<button class="btn" data-foot="cancel">取消</button>' +
           '<button class="btn primary" data-foot="save">' + DF.icon('check', 14) + '保存</button>',
         onMount: function (b, close) {
-          var foot = b.closest('.drawer').querySelector('.d-foot');
+          var foot = b.closest('.modal').querySelector('.d-foot');
           fillTags(b.querySelector('[data-tags]'), tags, true);
           foot.querySelector('[data-foot="cancel"]').onclick = close;
           var saveBtn = foot.querySelector('[data-foot="save"]');
@@ -441,7 +385,11 @@ import { API } from '../api.js';
       title: '删除 Harness',
       danger: true,
       okText: '确认删除',
-      html: '确定删除 <b>' + DF.esc(h.name) + '</b>（' + DF.esc(h.address) + '）？删除后不可恢复；仍被工具或未结束的运行引用时将删除失败。'
+      html: '确定删除 <b>' + DF.esc(h.name) + '</b>（' + DF.esc(h.address) + '）？删除后不可恢复；仍被工具或未结束的运行引用时将删除失败。' +
+        (h.clientId
+          ? '<div class="sub" style="margin-top:6px">该节点已绑定 client「' + DF.esc(h.clientId) +
+            '」；工作区记录不会随节点删除，重新绑定同一 clientId 后可继续访问。</div>'
+          : '')
     }).then(function (ok) {
       if (!ok) return;
       if (!pendingGuard(h.id)) return;
@@ -535,7 +483,7 @@ import { API } from '../api.js';
     switch (el.getAttribute('data-act')) {
       case 'reg': openRegister(); break;
       case 'retry': loadList(); break;
-      case 'detail': if (h) openDetail(h); break;
+      case 'detail': if (h) location.href = 'harness-detail.html?id=' + encodeURIComponent(h.id); break;
       case 'edit': if (h) openEdit(h); break;
       case 'toggle': if (h) toggleEnabled(h); break;
       case 'del': if (h) delHarness(h); break;
@@ -545,9 +493,9 @@ import { API } from '../api.js';
   /* ---------------- 初始化 ---------------- */
   body = DF.renderShell({
     active: 'harnesses',
-    breadcrumb: [{ label: '资产与注册' }, { label: 'Harness 管理' }],
-    title: 'Harness 管理',
-    subtitle: '执行设施注册与健康',
+    breadcrumb: [{ label: '资产与注册' }, { label: '客户端节点' }],
+    title: '客户端节点',
+    subtitle: 'Harness 执行设施 · 绑定 client 后管理工作区',
     actions: '<button class="btn primary" id="ha-reg-btn">' + DF.icon('plus', 14) + '注册 Harness</button>'
   });
   document.getElementById('ha-reg-btn').onclick = openRegister;

@@ -114,6 +114,14 @@
     });
   }
 
+  /* 节点绑定（API-41）：clientId 与 token 同时写入；clientId 传 null 表示解绑。 */
+  function bindClient(id, clientId, token, revision) {
+    var body = clientId ? { clientId: clientId, token: token } : { clientId: null };
+    return request('PATCH', PATH.harness + '/' + encodeURIComponent(id) + '/client', body, revision).then(function (dto) {
+      return remember('harness', dto);
+    });
+  }
+
   function remove(kind, id, revision) {
     return request('DELETE', PATH[kind] + '/' + encodeURIComponent(id), undefined, revision).then(function (data) {
       var k = key(kind, id);
@@ -234,6 +242,43 @@
     return request('GET', '/skill-categories').then(function (page) { return page.items || []; });
   }
 
+  function conflictErrorText(error) {
+    var refs = error.details && Array.isArray(error.details.references) ? error.details.references : [];
+    var runs = refs.filter(function (ref) { return ref && ref.type === 'run'; });
+    if (runs.length) {
+      var ids = runs.slice(0, 3).map(function (ref) { return ref.name || ref.id; }).join('、');
+      return '有未结束的运行正在使用该资产，请先取消或结束运行' + (ids ? '（' + ids + '）' : '');
+    }
+    if (error.code === 'referenced') return error.message || '资产仍被引用，不能删除';
+    if (error.code === 'binding_conflict') {
+      var field = error.details && error.details.field;
+      if (field === 'clientToken') return '该凭据已被其他节点占用';
+      if (error.details && error.details.clientId) return '该 clientId 已被其他节点绑定';
+      return '该 client 绑定已被占用';
+    }
+    return error.message || '数据已被其他操作修改，请刷新后重试';
+  }
+
+  function errorTextFor(error) {
+    if (!error) return '操作失败';
+    if (error.status === 404) return '目标不存在或已被删除';
+    if (error.status === 409) return conflictErrorText(error);
+    if (error.status === 428) return '缺少版本信息，请刷新后重试';
+    if (error.status === 410) return '草稿已过期，请重新编辑';
+    if (error.status === 413) return '文件或整包超过大小限制';
+    if (error.status === 415) return '上传格式不支持';
+    if (error.status === 422 && error.code === 'skill_md_too_large') {
+      return '正文超过 16 KiB，请把长内容放进 references/';
+    }
+    if (error.status === 400) {
+      if (error.code === 'validation_error' && error.details && error.details.field === 'body') {
+        return '契约已升级，请刷新页面';
+      }
+      return error.message || '提交内容不合法';
+    }
+    return error.message || '操作失败';
+  }
+
   export const API = {
     list: list,
     get: get,
@@ -241,6 +286,7 @@
     update: update,
     patch: patch,
     setEnabled: setEnabled,
+    bindClient: bindClient,
     remove: remove,
     document: fetchDocument,
     downloadUrl: downloadUrl,
@@ -254,32 +300,5 @@
     draftCancel: draftCancel,
     categories: categories,
     revision: function (kind, id) { return revisions[key(kind, id)]; },
-    errorText: function (error) {
-      if (!error) return '操作失败';
-      if (error.status === 404) return '目标不存在或已被删除';
-      if (error.status === 409) {
-        var refs = error.details && Array.isArray(error.details.references) ? error.details.references : [];
-        var runs = refs.filter(function (ref) { return ref && ref.type === 'run'; });
-        if (runs.length) {
-          var ids = runs.slice(0, 3).map(function (ref) { return ref.name || ref.id; }).join('、');
-          return '有未结束的运行正在使用该资产，请先取消或结束运行' + (ids ? '（' + ids + '）' : '');
-        }
-        if (error.code === 'referenced') return error.message || '资产仍被引用，不能删除';
-        return error.message || '数据已被其他操作修改，请刷新后重试';
-      }
-      if (error.status === 428) return '缺少版本信息，请刷新后重试';
-      if (error.status === 410) return '草稿已过期，请重新编辑';
-      if (error.status === 413) return '文件或整包超过大小限制';
-      if (error.status === 415) return '上传格式不支持';
-      if (error.status === 422 && error.code === 'skill_md_too_large') {
-        return '正文超过 16 KiB，请把长内容放进 references/';
-      }
-      if (error.status === 400) {
-        if (error.code === 'validation_error' && error.details && error.details.field === 'body') {
-          return '契约已升级，请刷新页面';
-        }
-        return error.message || '提交内容不合法';
-      }
-      return error.message || '操作失败';
-    }
+    errorText: errorTextFor
   };

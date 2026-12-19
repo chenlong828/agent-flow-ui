@@ -6,6 +6,15 @@
 
 import { MOCK } from '../assets/js/mock-data.js';
 import { EXPERT_CREATE_FIELDS, EXPERT_PATCH_FIELDS, EXPERT_WRITE_FIELDS } from './expert-payload.mjs';
+import {
+  handleClientWorkspaces,
+  resetClientWorkspaces,
+  addWorkspaceFixture,
+  seedClientFs,
+  setClientPresence,
+  failNextClientOp,
+  setDirectoryTruncated
+} from './fake-client-workspaces.js';
 
 const SEED = {};
 for (const k of Object.keys(MOCK)) {
@@ -1062,11 +1071,73 @@ for (const k of Object.keys(MOCK)) {
       accessMode: ACCESS[h.accessMode] || h.accessMode || 'agent', description: h.desc || '',
       concurrencyMax: h.max || 1, queuePolicy: h.queuePolicy || 'fifo', tags: (h.tags || []).slice(),
       enabled: !h._disabled, clientId: h.clientId || null,
-      clientToken: h.clientId ? 'fake-token-' + h.id : null,
+      clientToken: h.clientToken || (h.clientId ? 'fake-token-' + h.id : null),
       health: HEALTH[h.health] || 'unknown',
       lastHeartbeatAt: iso(h.heartbeatM), toolCount: h.toolCount || 0,
       revision: rev('harness', h.id), createdAt: createdAt(h), updatedAt: createdAt(h)
     };
+  }
+
+  function lacksClientIdShape(value) {
+    if (typeof value !== 'string' || value.length < 1 || value.length > 64) return true;
+    for (var i = 0; i < value.length; i++) {
+      if (/\s/.test(value[i])) return true;
+      var code = value.charCodeAt(i);
+      if (code <= 0x1f || code === 0x7f) return true;
+    }
+    return false;
+  }
+
+  function lacksTokenShape(value) {
+    if (typeof value !== 'string' || value.length < 1 || value.length > 128) return true;
+    for (var i = 0; i < value.length; i++) {
+      if (/\s/.test(value[i])) return true;
+      var code = value.charCodeAt(i);
+      if (code <= 0x1f || code === 0x7f) return true;
+    }
+    return false;
+  }
+
+  function harnessBinding(id, body, headers) {
+    var h = find(MOCK.harnesses, id);
+    if (!h) return Promise.resolve(notFound());
+    var raw = headers && (headers['If-Match'] || headers['if-match']);
+    if (!raw) {
+      return Promise.resolve({ status: 428, body: { error: { code: 'precondition_required', message: '缺少 If-Match' } } });
+    }
+    if (!ifMatch('harness', id, headers)) return Promise.resolve(conflict());
+    if (!body || typeof body !== 'object' || !Object.prototype.hasOwnProperty.call(body, 'clientId')) {
+      return Promise.resolve({ status: 400, body: { error: { code: 'validation_error', message: '缺少 clientId' } } });
+    }
+    if (body.clientId === null) {
+      if (Object.prototype.hasOwnProperty.call(body, 'token')) {
+        return Promise.resolve({ status: 400, body: { error: { code: 'validation_error', message: '解绑时不能携带 token' } } });
+      }
+      h.clientId = null;
+      h.clientToken = null;
+      bump('harness', id);
+      return Promise.resolve({ status: 200, body: harnessDto(h) });
+    }
+    if (lacksClientIdShape(body.clientId)) {
+      return Promise.resolve({ status: 400, body: { error: { code: 'validation_error', message: 'clientId 格式不合法', details: { field: 'clientId' } } } });
+    }
+    if (lacksTokenShape(body.token)) {
+      return Promise.resolve({ status: 400, body: { error: { code: 'validation_error', message: '凭据格式不合法', details: { field: 'token' } } } });
+    }
+    var sameClient = (MOCK.harnesses || []).find(function (x) { return x.id !== id && x.clientId === body.clientId; });
+    if (sameClient) {
+      return Promise.resolve({ status: 409, body: { error: { code: 'binding_conflict', message: 'clientId 已被其他节点占用', details: { clientId: body.clientId } } } });
+    }
+    var sameToken = (MOCK.harnesses || []).find(function (x) {
+      return x.id !== id && x.clientId && (x.clientToken || ('fake-token-' + x.id)) === body.token;
+    });
+    if (sameToken) {
+      return Promise.resolve({ status: 409, body: { error: { code: 'binding_conflict', message: '凭据已被其他节点占用', details: { field: 'clientToken' } } } });
+    }
+    h.clientId = body.clientId;
+    h.clientToken = body.token;
+    bump('harness', id);
+    return Promise.resolve({ status: 200, body: harnessDto(h) });
   }
 
   function toolDto(t) {
@@ -1423,7 +1494,12 @@ for (const k of Object.keys(MOCK)) {
         partial: Boolean(partial)
       });
     },
-    bundleImportCount: function () { return bundleImportCount; }
+    bundleImportCount: function () { return bundleImportCount; },
+    addWorkspaceFixture: addWorkspaceFixture,
+    seedClientFs: seedClientFs,
+    setClientPresence: setClientPresence,
+    failNextClientOp: failNextClientOp,
+    setDirectoryTruncated: setDirectoryTruncated
   };
 
   export function handle(method, path, body, headers) {
@@ -1443,6 +1519,10 @@ for (const k of Object.keys(MOCK)) {
     }
     var u = raw.split('?')[0].replace(/^\/+|\/+$/g, '');
     var parts = u.split('/').filter(Boolean);
+    if (parts[0] === 'clients') return Promise.resolve(handleClientWorkspaces(method, parts, query, body));
+    if (parts[0] === 'harnesses' && parts.length === 3 && parts[2] === 'client' && method === 'PATCH') {
+      return harnessBinding(decodeURIComponent(parts[1]), body, headers);
+    }
     if (parts[0] === 'skill-categories') {
       return Promise.resolve({ status: 200, body: { items: [
         { code: 'coding', label: '编码', position: 0 }, { code: 'retrieval', label: '检索', position: 1 },
@@ -1491,5 +1571,6 @@ export function resetFakeB1() {
   bundleImportPlan = null;
   bundleImportCount = 0;
   drafts = Object.create(null);
+  resetClientWorkspaces();
   for (const k of Object.keys(SEED)) MOCK[k] = structuredClone(SEED[k]);
 }

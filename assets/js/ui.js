@@ -221,7 +221,7 @@
     { group: '资产与注册', items: [
       { id: 'experts', label: '专家管理', icon: 'user', href: 'experts.html' },
       { id: 'skills', label: 'Skill 库', icon: 'book', href: 'skills.html' },
-      { id: 'harnesses', label: 'Harness 管理', icon: 'server', href: 'harnesses.html' },
+      { id: 'harnesses', label: '客户端节点', icon: 'server', href: 'harnesses.html' },
       { id: 'tools', label: '工具与集成', icon: 'tool', href: 'tools.html' }
     ] },
     { group: '运行与运营', items: [
@@ -229,7 +229,7 @@
       { id: 'analytics', label: '效能看板', icon: 'chart', href: 'analytics.html', mockOnly: true }
     ] },
     { group: '基础配置', items: [
-      { id: 'workspaces', label: '工作区配置', icon: 'folder', href: 'workspaces.html', mockOnly: true },
+      { id: 'client-workspaces', label: '工作区', icon: 'folder', href: 'client-workspaces.html' },
       { id: 'keys', label: '个人 Key 管理', icon: 'key', href: 'keys.html', mockOnly: true }
     ] }
   ];

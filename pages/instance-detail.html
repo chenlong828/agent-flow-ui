@@ -30,35 +30,6 @@
 /* 弹层面板：只有当前 Tab 可见；文件/会话视图在面板内自滚动 */
 .id-panel{display:none;}
 .id-panel.on{display:block;}
-/* 文件视图（CMP-run-files） */
-.rf{display:flex;flex-direction:column;gap:10px;height:calc(90vh - 200px);min-height:420px;}
-.rf-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.rf-roots{display:inline-flex;border:1px solid var(--c-line-2);border-radius:6px;overflow:hidden;flex:none;}
-.rf-root{border:none;background:var(--c-panel);padding:6px 12px;font-size:12px;cursor:pointer;color:var(--t-2);}
-.rf-root:hover{color:var(--c-primary);}
-.rf-root.on{background:var(--c-primary-bg);color:var(--c-primary);font-weight:600;}
-.rf-crumbs{display:flex;align-items:center;gap:2px;flex-wrap:wrap;font-size:12px;min-width:0;flex:1;}
-.rf-crumb{border:none;background:none;padding:2px 4px;border-radius:4px;color:var(--c-primary);cursor:pointer;font-size:12px;}
-.rf-crumb:hover{background:var(--c-primary-bg);}
-.rf-sep{color:var(--t-3);}
-.rf-main{display:flex;gap:12px;flex:1;min-height:0;}
-.rf-list{width:280px;flex:none;border:1px solid var(--c-line);border-radius:8px;background:var(--c-panel);overflow:auto;padding:6px;}
-.rf-item{display:flex;align-items:center;gap:6px;width:100%;border:none;background:none;text-align:left;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12px;color:var(--t-1);}
-.rf-item:hover{background:var(--c-bg);}
-.rf-item.on{background:var(--c-primary-bg);color:var(--c-primary);}
-.rf-item.hidden{opacity:.55;}
-.rf-ic{color:var(--t-3);display:inline-flex;flex:none;}
-.rf-item.dir .rf-ic{color:#d97706;}
-.rf-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.rf-meta{color:var(--t-3);font-size:11px;white-space:nowrap;}
-.rf-preview{flex:1;min-width:0;border:1px solid var(--c-line);border-radius:8px;background:var(--c-panel);overflow:auto;padding:12px;}
-.rf-ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;}
-.rf-tags{display:flex;gap:8px;color:var(--t-3);font-size:11px;flex-wrap:wrap;}
-.rf-lang{font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef1f5;border-radius:4px;padding:1px 6px;color:var(--t-2);}
-.rf-pre{margin:0;padding:10px 12px;background:var(--c-bg);border:1px solid var(--c-line);border-radius:6px;font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;}
-.rf-md{font-size:13px;}
-.rf-note{padding:6px 10px;margin:8px 0;border:1px dashed var(--c-line-2);border-radius:6px;background:var(--c-bg);font-size:12px;color:var(--t-2);}
-.rf-empty{padding:24px 8px;}
 /* 全窗口阅读：宿主弹层铺满 100% 视口，隐藏与阅读无关的轮次/确认/Tab/页脚 */
 .modal.id-fullmode{width:100%!important;height:100%!important;max-width:none;max-height:none;border-radius:0;}
 .modal.id-fullmode #id-rounds,
@@ -70,11 +41,6 @@
 .modal.id-fullmode #id-body{flex:1;min-height:0;max-height:none;border:none;padding:0;overflow:hidden;display:flex;flex-direction:column;}
 .modal.id-fullmode .id-panel.on{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
 .modal.id-fullmode .rf{flex:1;height:auto;min-height:0;}
-.rf-reader-open{flex:none;}
-.rf-reader-only{display:none;}
-.rf.in-reader .rf-reader-only{display:inline-flex;}
-.rf.in-reader .rf-reader-open{display:none;}
-.rf.rf-nolist .rf-list{display:none;}
 /* 执行会话视图（CMP-run-session） */
 .rs{display:flex;flex-direction:column;gap:10px;height:calc(90vh - 200px);min-height:460px;}
 .rs-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;}
@@ -170,24 +136,6 @@
 .id-pre-err{color:var(--c-fail);border-color:#fecaca;background:#fef2f2;}
 .id-confirm-card .id-pre{max-height:160px;background:#fffbeb;border-color:#fde68a;}
 /* 节点消息的 Markdown 渲染（shared/markdown.js 输出） */
-.md-body{font-size:13px;line-height:1.75;color:var(--t-1);overflow-wrap:anywhere;}
-.md-body>*:first-child{margin-top:0;}
-.md-body h1,.md-body h2,.md-body h3,.md-body h4,.md-body h5,.md-body h6{margin:14px 0 6px;font-size:14px;font-weight:700;}
-.md-body h1{font-size:16px;} .md-body h2{font-size:15px;} .md-body h3{font-size:14px;} .md-body h4,.md-body h5,.md-body h6{font-size:13px;}
-.md-body p{margin:6px 0;}
-.md-body ul,.md-body ol{margin:6px 0 6px 20px;padding:0;}
-.md-body li{margin:2px 0;}
-.md-body code{font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef1f5;border-radius:4px;padding:1px 5px;}
-.md-body pre.md-code{margin:8px 0;padding:10px 12px;background:var(--c-bg);border:1px solid var(--c-line);border-radius:6px;overflow:auto;white-space:pre;}
-.md-body pre.md-code code{background:none;padding:0;font-size:12px;}
-.md-body blockquote{margin:8px 0;padding:6px 12px;border-left:3px solid var(--c-line-2);color:var(--t-2);}
-.md-body .md-table-wrap{overflow-x:auto;margin:8px 0;}
-.md-body table.md-table{border-collapse:collapse;width:100%;font-size:12px;}
-.md-body table.md-table th,.md-body table.md-table td{border:1px solid var(--c-line);padding:5px 8px;text-align:left;vertical-align:top;word-break:keep-all;overflow-wrap:anywhere;}
-.md-body table.md-table th{white-space:nowrap;}
-.md-body table.md-table th{background:var(--c-bg);font-weight:600;}
-.md-body a{color:var(--c-primary);}
-.md-body hr{border:none;border-top:1px solid var(--c-line);margin:10px 0;}
 .id-confirm-card .md-body{max-height:220px;overflow:auto;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:8px 10px;}
 
 /* 专家 Tab（CMP-run-expert） */
@@ -225,12 +173,6 @@
 .rx-prompt-meta{color:var(--t-3);}
 .rx-prompt-task{color:var(--t-3);font-size:11px;}
 .rx-prompt-body{margin:0;padding:8px 10px;max-height:320px;overflow:auto;font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;}
-/* 文件视图当前目录绝对路径 */
-.rf-abs{display:flex;align-items:center;gap:8px;min-width:0;font-size:11px;color:var(--t-3);}
-.rf-abs-k{flex:none;color:var(--t-2);}
-.rf-abs-v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--t-2);background:var(--c-bg);border:1px solid var(--c-line);border-radius:4px;padding:1px 6px;}
-.rf-abs-none{color:var(--t-3);}
-
 </style>
 </head>
 <body>

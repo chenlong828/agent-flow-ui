@@ -1245,6 +1245,7 @@ async function openLaunchWithImages(browser) {
   });
   await ctx.page.locator('#in-launch').click();
   await ctx.page.locator('#stub-intent').waitFor({ timeout: 5000 });
+  await ctx.page.fill('#rn-path', '/tmp/scn0024/ws-image');
   return ctx;
 }
 
