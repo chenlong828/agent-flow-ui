@@ -5,12 +5,12 @@ component: CMP-workspaces
 requirement: REQ-0010
 scenario: SCN-0010
 status: active
-updated: 2026-11-12
+updated: 2026-12-20
 ---
 
 # 工作区配置
 
-> 导航：基础配置 / 工作区配置　|　形态：列表 + 独立详情二级页　|　前置：`design/components/ui-shell/spec.md`
+> 导航：旧工作区配置（MOCK，仅直达/演示；可见「工作区」入口已由 `CMP-client-workspaces` 替代）　|　形态：列表 + 独立详情二级页　|　前置：`design/components/ui-shell/spec.md`
 
 ## 0 模块卡
 
@@ -31,7 +31,7 @@ updated: 2026-11-12
 - 预算：`workspaces.js` 约 13 KB + `workspace-detail.js` 约 8 KB + `workspace-common.js` 约 2.5 KB + 本规格约 7 KB；上限 120k token，远低于上限。
 - 单独运行：`npm start` → `/pages/workspaces.html?demo=1`（详情页用 `?id=...&demo=1` 定位；两页共用 `WSC`）。
 - 删除测试：删除后工作区无法准备、绑定与清理，节点失去唯一共享通道；复杂度会集中到实例页与 Key 页，故保留为独立组件。
-- 已知偏差：M1 追溯已补（REQ-0010/SCN-0010），场景 verified（Playwright 3 正 1 反，M1 40/40）；行为级断言已由 M1 runner 覆盖；git 克隆/连通性/目录初始化均为模拟；步骤② 无 `validate`，连接测试失败仍可进入步骤③ 并创建「已初始化」工作区；目录模板为单模板；`df-new-workspace` 为一次性传递，刷新丢失；`WSC` 被两个页面共用，改它需同时回归列表与详情；2026-11-12 起两页默认关闭，直达显示占位页，`?demo=1` 恢复（`REQ-0018` / `SCN-0020`）。
+- 已知偏差：M1 追溯已补（REQ-0010/SCN-0010），场景 verified（Playwright 3 正 1 反，M1 40/40）；行为级断言已由 M1 runner 覆盖；git 克隆/连通性/目录初始化均为模拟；步骤② 无 `validate`，连接测试失败仍可进入步骤③ 并创建「已初始化」工作区；目录模板为单模板；`df-new-workspace` 为一次性传递，刷新丢失；`WSC` 被两个页面共用，改它需同时回归列表与详情；2026-11-12 起两页默认关闭，直达显示占位页，`?demo=1` 恢复（`REQ-0018` / `SCN-0020`）；2026-12-20 起可见导航入口由 live 客户端工作区替代（`REQ-0040`），本组件只保留旧 MOCK 演示页。
 
 ## 1 页面定位
 

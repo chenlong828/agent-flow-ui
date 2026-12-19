@@ -4,34 +4,34 @@ module: client-workspaces
 component: CMP-client-workspaces
 requirement: REQ-0040
 scenario: SCN-0029
-status: planned
-updated: 2026-12-19
+status: active
+updated: 2026-12-20
 ---
 
 # 客户端工作区（注册与目录浏览）
 
-> 导航：基础配置 / 工作区　|　形态：注册列表 + 目录浏览两个页面入口（计划）　|　前置：`design/components/harnesses/spec.md`、`design/components/run-files/spec.md`
->
-> 状态：planned（2026-12-19 交互设计评审稿；尚无源码与测试，入口、契约与布局以评审确认后为准）。
+> 导航：基础配置 / 工作区　|　形态：注册列表 + 独立目录浏览页　|　前置：`design/components/harnesses/spec.md`、`design/components/run-files/spec.md`
 
 ## 0 模块卡
 
-- 状态：planned
+> 追溯：`REQ-0040` / `SCN-0029`（verified，Playwright 4 正 1 反）。
+
+- 状态：active（2026-12-20 实现并验证；无源码遗留的 planned 项）
 - 单元 / 层：组件 / L2 页面组件（注册列表 + 目录浏览两个页面入口）
 - 业务价值：为研发人员提供 client 上可执行目录的登记、发现与只读探索；没有它，发起运行只能手填绝对路径，登记的工作区也没有维护入口。
-- 负责 / 不负责：负责按 client 列出、登记、解除已登记工作区；进入 client 可读目录逐层浏览；只读预览文本/Markdown 文件；新建一级空目录；把当前目录登记为工作区；目录与文件视图的加载、空态、错误态与全屏阅读。不负责 client 绑定与节点详情（`CMP-harnesses`）、运行启动与路径选择器（`CMP-instances`）、client HTTP 传输与错误映射（编排侧 client-workspace 组件 / BFF）、文件写入/删除/上传/下载、git 与容器布局校验、目录索引与搜索。
-- 内部逻辑：工作区页只按 client 查看，未选择客户端节点时不请求 `API-63`，不加载其他 client；选择后才加载当前 client。登记只提交 `{name, path}`，不检查目录是否存在；路径为绝对 POSIX 路径；同一 client 下名称与路径各唯一；目录浏览按绝对路径逐层加载，路径输入框接受绝对路径；文件面板只读，文本最多展示 client 返回的 1 MiB 窗口，二进制只展示元数据，列表超过 2000 条或文本被截断时展示提示；新建目录只创建当前目录下的一级空目录；解除登记二次确认且明确「只解除登记，不删除目录」；目录内容与工作区列表只在页面内存中存在。
+- 负责 / 不负责：负责按选中的 client 列出、登记、解除已登记工作区；进入 client 可读目录逐层浏览；只读预览文本/Markdown 文件；新建一级空目录；把当前目录登记为工作区；目录与文件视图的加载、空态、错误态与全屏阅读。不负责 client 绑定与节点详情（`CMP-harnesses`）、运行启动与路径选择器（`CMP-instances`）、client HTTP 传输与错误映射（编排侧 client-workspace 组件 / BFF）、文件写入/删除/上传/下载、git 与容器布局校验、目录索引与搜索。
+- 内部逻辑：注册列表只按 client 查看：默认不选 client、不发 `API-63`、不加载其他 client；选择后才加载当前 client，切换时清空上一个 client 的列表与搜索。浏览页按 `clientId` 与可选绝对路径进入；从 home 开始，位置栏接受绝对 POSIX 路径，面包屑/刷新/主目录更新当前目录；文件列表懒加载，文件按 `README.md`、普通文本、二进制、截断显示；`symlink` 读失败（415）时回退为目录列表。当前目录已在已加载工作区记录中时登记按钮显示「已登记」并禁用；列表不可用时允许提交、由服务端校验重复。登记只提交 `{name, path}`，不检查目录是否存在；工作区名称/路径唯一；新建目录只创建当前目录下的一级空目录；解除登记二次确认且明确「只解除登记，不删除目录」；目录内容与工作区列表只在页面内存中存在。
 - 数据所有权：业务数据由编排侧拥有——工作区记录经 `API-63`–`API-65` 读写，目录/文本/建目录经 `API-66`–`API-68` 读取或创建；本组件不落盘文件内容、不缓存目录条目、不写 localStorage/sessionStorage、不写 `MOCK`；页面仅持有当前 client、当前路径、选中文件与加载错误等内存态。
-- 公开契约：计划入口 `pages/client-workspaces.html`（注册列表，`clientId` 可缺省，缺省时先选择客户端节点）与 `pages/client-workspace-explorer.html?clientId=&path=`（目录浏览）；操作 `CMP-client-workspaces#list`、`#browse`、`#open-directory`、`#read-file`、`#create-directory`、`#register`、`#unregister`、`#fullscreen-read`；不变量：同一时刻只查看一个 client，不提供「全部客户端」汇总；空目录与不可用（client 未连接/无能力/权限不足）必须区分；目录和文本只读；解除登记不删除 client 目录；登记不依赖 client 在线；文件预览与全屏阅读的行为与 `CMP-run-files` 保持一致。
-- 依赖：`DF`（外壳、表格、弹层、字段、Toast、空态等）、`shared/markdown`（Markdown 预览）、客户端工作区数据入口（实现阶段确定，页面不直接 `fetch`）、按需复用 `CMP-run-files` 的预览与全屏阅读约定；不 import 其他页面组件。
+- 公开契约：入口 `pages/client-workspaces.html?clientId=`（`clientId` 可缺省，缺省先显示选择客户端节点的提示）与 `pages/client-workspace-explorer.html?clientId=&path=`；操作 `CMP-client-workspaces#list`、`#browse`、`#open-directory`、`#read-file`、`#create-directory`、`#register`、`#unregister`、`#fullscreen-read`；不变量：同一时刻只查看一个 client，不提供「全部客户端」汇总；空目录与不可用（client 未连接/无能力/权限不足）必须区分；目录和文本只读；解除登记不删除 client 目录；登记不依赖 client 在线；全屏阅读只覆盖 100% 视口、文件列表可折叠、Esc 只退阅读层。
+- 依赖：`DF`（外壳、表格、弹层、字段、Toast、空态等）、`assets/js/client-workspaces/data.js`（API-63–API-68 的唯一数据入口）、`assets/js/client-workspaces/paths.js`（路径校验与拼接）、`assets/js/client-workspaces/file-view.js`（目录浏览与预览视图）、`shared/file-preview.js`（与运行文件共用的 Markdown/文本/二进制/截断渲染）、`shared/markdown.js`；不 import 其他页面组件。
 - 冷热属性：冷（管理面与单个用户的交互式浏览）；不轮询、不后台刷新；失败快速显示原因并提供重试。
 - 变化轴：client 文件协议的路径/限额与可浏览范围；工作区身份、归属与唯一性规则；注册列表和浏览视图的布局；文件预览类型与全屏阅读入口。
-- 验证入口：计划 `npm start` + `/pages/client-workspaces.html`、`/pages/client-workspaces.html?clientId=<clientId>`、`/pages/client-workspace-explorer.html?clientId=<clientId>&path=<绝对路径>`；场景 `SCN-0029`；实现阶段接入 Playwright 场景验证。
-- 验证计划：先选择 client 才加载工作区、未选择时无工作区请求与列表、切换 client 不混入上一个 client 的数据；选中 client 的加载/失败/空态、搜索无结果、无绑定 client；目录浏览与面包屑/绝对路径；文本/Markdown/二进制/截断预览；全屏阅读；新建目录；登记当前目录、重复名称/路径冲突；解除登记确认与不删除目录；client 未连接、能力缺失、权限不足、文件不存在、路径不存在等错误不显示为空目录。
-- 预算：上限 120k token（源码 + 规格 + 测试）；当前仅规格，约 4 KB。
-- 单独运行：实现后 `npm start` 后访问上述页面；当前阶段无独立运行入口。
+- 验证入口：`npm start` + `/pages/client-workspaces.html`、`/pages/client-workspaces.html?clientId=<clientId>`、`/pages/client-workspace-explorer.html?clientId=<clientId>&path=<绝对路径>`；场景 `SCN-0029`；`npm run test:client-workspaces`、`npm run test:shared`。
+- 验证计划：未选择 client 时无工作区请求与列表；选中 client 的加载/失败/空态、搜索无结果、无绑定 client；切换 client 不混入上一个 client；目录浏览与面包屑/绝对路径；文本/Markdown/二进制/目录与文件截断预览；全屏阅读 100% 视口、列表折叠与 Esc；新建目录；登记当前目录、重复名称/路径字段冲突；解除登记确认与不删除目录；client 未连接、能力缺失、权限不足、文件不存在、父目录缺失、目录已存在、非法路径；未绑定 client 的节点不出现在选择器；client 离线时工作区列表、解除登记、手动登记仍可用。目录 2000 条截断由 fake B1 的 listing 标志验证。
+- 预算：上限 120k token；当前组件源码 + 规格 + 测试约 100 KB（按字节折算约 26k token），低于上限。
+- 单独运行：`npm start` 后访问上述入口；`node tools/verify-client-workspaces.js SCN-0029`。
 - 删除测试：删除后 client 工作区无法登记、浏览或解除，发起运行失去已登记路径来源；复杂度会转移到节点页面与发起运行表单，因此保留为独立组件。
-- 已知偏差：当前仅有已冻结的交互设计，无源码与测试；布局已选「注册列表 + 全宽目录浏览页」，页面入口与是否抽取共享文件浏览视图在实现阶段确定；旧 `CMP-workspaces` 仍保留为隐藏的 MOCK 演示页，不承担 client 工作区管理。
+- 已知偏差：文件内容渲染使用 `shared/file-preview.js`，与运行文件视图共用 Markdown/文本/二进制/截断规则；全屏阅读的宿主实现各自独立（运行文件由弹层宿主切 100% 视口，工作区由页面宿主切固定阅读层），交互断言分别由 `SCN-0021` 与 `SCN-0029-T2` 守住。目录不提供递归树或搜索；工作区没有改名/更新接口；不下载原文件；`workspace-files` 能力不体现在 Harness DTO 中，只能用目录接口的 `client_unsupported` 反馈，不能按 Harness 健康状态推断；旧 `CMP-workspaces` 的 MOCK 演示页仍保留为隐藏入口，不承担 client 工作区管理。
 
 ## 1 定位与边界
 
@@ -39,5 +39,5 @@ updated: 2026-12-19
 
 ## 2 交互归属
 
-- 注册列表、目录浏览、文件预览、新建目录、登记与解除登记的最终交互以 `works/2026-12-19-client-workspaces/interaction-design.md` 的评审结论为准。
+- 注册列表、目录浏览、文件预览、新建目录、登记与解除登记的实现入口是 `pages/client-workspaces.html`、`pages/client-workspace-explorer.html` 与 `assets/js/client-workspaces/*`；行为以本规格和 SCN-0029 为准。
 - 节点详情中的工作区列表与「管理工作区」入口归 `CMP-harnesses`；发起运行中的已登记工作区选择归 `CMP-instances`；双方只通过页面 URL 与工作区数据接口协作，不互相 import 页面代码。

@@ -3,7 +3,7 @@ layer: design
 module: global
 status: current
 generated: true
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # 场景索引
@@ -46,6 +46,6 @@ updated: 2026-12-19
 | SCN-0025 | SCN-0025 从专家弹层查看与编辑 Skill | assets / expert-registry | verified | `design/scenarios/assets/expert-registry/open-skill-panel/scenario.md` |
 | SCN-0026 | SCN-0026 专家列表按工作流筛选 | assets / expert-registry | verified | `design/scenarios/assets/expert-registry/workflow-filter/scenario.md` |
 | SCN-0027 | SCN-0027 专家管理按工作流整体导入/导出 | assets / expert-registry | verified | `design/scenarios/assets/expert-registry/bundle-transfer/scenario.md` |
-| SCN-0028 | SCN-0028 客户端节点独立详情与 client 绑定 | assets / harness-pool | designed | `design/scenarios/assets/harness-pool/inspect-client-node/scenario.md` |
-| SCN-0029 | SCN-0029 客户端工作区注册、目录浏览与文件查看 | workspace / client-workspace | designed | `design/scenarios/workspace/client-workspace/manage-client-workspaces/scenario.md` |
-| SCN-0030 | SCN-0030 发起运行选择已登记工作区 | operations / instances | designed | `design/scenarios/operations/instances/start-run-from-registered-workspace/scenario.md` |
+| SCN-0028 | SCN-0028 客户端节点独立详情与 client 绑定 | assets / harness-pool | verified | `design/scenarios/assets/harness-pool/inspect-client-node/scenario.md` |
+| SCN-0029 | SCN-0029 客户端工作区注册、目录浏览与文件查看 | workspace / client-workspace | verified | `design/scenarios/workspace/client-workspace/manage-client-workspaces/scenario.md` |
+| SCN-0030 | SCN-0030 发起运行选择已登记工作区 | operations / instances | verified | `design/scenarios/operations/instances/start-run-from-registered-workspace/scenario.md` |

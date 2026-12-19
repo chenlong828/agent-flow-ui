@@ -5,7 +5,7 @@ component: CMP-run-files
 requirement: REQ-0022
 scenario: SCN-0021
 status: active
-updated: 2026-12-11
+updated: 2026-12-20
 ---
 
 # 运行任务文件（只读）
@@ -21,7 +21,7 @@ updated: 2026-12-11
 - 内部逻辑：`mountRunFiles` 建一次壳；`listFiles` 列当前目录，目录点击下钻、文件点击 `readFile`；`.md`/`text/markdown` 用 `renderMarkdown`，其他文本用 `<pre>` + 语言标签；`reason=binary|too_large` 显示原因与大小；`truncated` 显示截断提示；每次新请求 abort 旧请求；每次 `renderBar` 用 `roots[root]` 与相对 `path` 拼出当前目录绝对路径（去重首尾 `/`），根缺失时显示不可用；`unmount` abort 在飞请求并清空 DOM。有可读内容且宿主传入 `onFullModeChange` 时，工具条显示「全屏阅读」：进入时回调宿主把弹层置为 100% 视口，视图加 `in-reader`、显示「折叠文件列表 / 退出全屏」、锁定页面滚动、注册捕获阶段 Esc；列表折叠只加 `rf-nolist`，不改目录；进出前后按 `scrollTop / (scrollHeight - clientHeight)` 保存/恢复预览阅读位置，切根/目录/文件仍只走既有请求；Esc 或「退出全屏」回调宿主还原并移除 `in-reader`，不关闭宿主弹层。
 - 数据所有权：无持久化；只持有当前 `root/path/selected` 视图态（经 `getState()` 交还页面保存）与 `fullMode` / `readerListCollapsed` 阅读态（仅当前挂载实例内存，切 Tab/重挂载复位为展开）；业务数据仍由后端拥有，本组件不缓存。
 - 公开契约：`mountRunFiles(container, { runId, root = 'task-space', path = '', selectedPath, roots, onFullModeChange }) -> { unmount(), getState() }`；`roots` 为 `{ 'task-space': string, workspace: string }`，只用于绝对路径展示，缺省时显示不可用；`onFullModeChange(on: boolean)` 可选，进入/退出全窗口时各调用一次，由宿主负责把所在弹层切到 100% 视口（未传时不显示入口）；`getState()` 返回 `{root, path, selectedPath}`，不包含阅读态。
-- 依赖：`DF`（`esc/icon/fmtBytes/toast/kv`）、`CMP-run-data#listFiles/readFile`、`shared/markdown#renderMarkdown`；宿主回调 `onFullModeChange`；不 import 页面、不直接 `fetch`、不直接操作宿主 `.modal` 的尺寸。
+- 依赖：`DF`（`esc/icon/fmtBytes/toast/kv`）、`CMP-run-data#listFiles/readFile`、`shared/file-preview`（文件头、Markdown/文本/二进制/截断渲染与语言标签；内部使用 `shared/markdown`）；宿主回调 `onFullModeChange`；不 import 页面、不直接 `fetch`、不直接操作宿主 `.modal` 的尺寸。
 - 冷热属性：热（用户点击目录/文件），无后台轮询、无缓存；失败快速返回错误态。
 - 变化轴：文件 DTO 字段、预览类型（Markdown/文本/二进制）、root 集合、阅读模式（嵌入式/全窗口）；变化集中在视图预览分支、阅读态与 `run-data`。
 - 验证入口：`node tools/verify-node-observability.js`（SCN-0021-T1/T2/T5/T11/T14/T15）。
@@ -29,7 +29,7 @@ updated: 2026-12-11
 - 预算：源码约 17 KB + 规格约 6 KB，远低于 120k token。
 - 单独运行：`node tools/verify-node-observability.js`。
 - 删除测试：删除后节点弹层与页头「任务文件」都无法浏览产物，只能看结论/日志；复杂度回流到 `CMP-instances`，故保留独立视图。
-- 已知偏差：代码高亮只显示语言标签，不引入 Prism；二进制/超大文件只显示原因与大小；不提供下载原文件（本阶段只读预览）；绝对路径只由 `RunDetail.taskSpacePath`/`workspacePath` 拼接，旧运行缺根路径时显示不可用，不向执行节点另发请求。全窗口阅读只是把宿主弹层放大到 100% 视口，不使用浏览器原生 Fullscreen API；依赖宿主传入 `onFullModeChange` 并在页面 CSS 提供 `id-fullmode` 样式，未传回调的宿主不显示入口；阅读态与列表折叠状态不写本机、切 Tab/重挂载后列表恢复展开。
+- 已知偏差：文件头/正文预览拆至 `shared/file-preview`，与客户端工作区目录浏览共用同一套渲染规则；运行文件的全窗口仍由弹层宿主切换，工作区浏览由页面宿主切换固定阅读层，两者各自保留宿主实现。代码高亮只显示语言标签，不引入 Prism；二进制/超大文件只显示原因与大小；不提供下载原文件（本阶段只读预览）；绝对路径只由 `RunDetail.taskSpacePath`/`workspacePath` 拼接，旧运行缺根路径时显示不可用，不向执行节点另发请求。全窗口阅读只是把宿主弹层放大到 100% 视口，不使用浏览器原生 Fullscreen API；依赖宿主传入 `onFullModeChange` 并在页面 CSS 提供 `id-fullmode` 样式，未传回调的宿主不显示入口；阅读态与列表折叠状态不写本机、切 Tab/重挂载后列表恢复展开。
 
 ## 1 契约与生命周期
 

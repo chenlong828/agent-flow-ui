@@ -2,7 +2,7 @@
 layer: design
 module: global
 status: current
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # 系统架构（现行真相）
@@ -11,38 +11,39 @@ updated: 2026-12-19
 
 ## 1 技术基线与边界
 
-- 形态：agent-flow 前端（13 个 HTML 页面 + 同源 BFF）；原生 HTML/CSS/ESM，无构建步骤；第三方运行时依赖默认零，例外须经准入（`design/dependencies.md`）并自托管到 `assets/vendor/`，禁止 CDN 外链。
+- 形态：agent-flow 前端（16 个 HTML 页面 + 同源 BFF）；原生 HTML/CSS/ESM，无构建步骤；第三方运行时依赖默认零，例外须经准入（`design/dependencies.md`）并自托管到 `assets/vendor/`，禁止 CDN 外链。
 - 模块系统（2026-10-30 完成迁移）：全站原生 ESM，`package.json` 为 `"type":"module"`，Node 侧 `server.js` / `bff/` / `tools/` / `tests/` 同为 ESM；页面只通过显式 `import` 取依赖，无 `window.DF/MOCK/API/WSC`，无构建与 `.cjs` 兼容层。迁移记录见 `history/works/2026-10-30-frontend-esm/`，决策见 `history/decisions/2026-10-30-frontend-esm.md`。
-- 数据：Harness / Tool / Skill / Expert 四页直接消费 B1 DTO（经 `CMP-bff` 同源访问），写操作走 B1 并带 `If-Match`；工作流列表/编辑器经 `workflow/data` 消费 B3 `/api/v1/workflows*`；运行列表/详情/发起运行经 `run/data` 消费 B4 `/api/v1/runs`、`/api/v1/workflows/{id}/runs` 与 `/api/v1/run-inputs`（图片初始资料：提交时上传、启动绑定、详情读取；状态机与节点推进由后端运行编排服务 拥有）；`layout/viewport` 由前端拥有/后端透传。效能看板、工作区两页、个人 Key 管理仍由 `assets/js/mock-data.js` 的 `MOCK` 具名导出提供，写操作只改内存；这四页自 2026-11-12 起**默认关闭**（导航隐藏、直达显示占位页），地址带 `?demo=1` 才恢复，开关存 sessionStorage `df-demo-pages`（`REQ-0018` / `SCN-0020`）。前端不直接持有数据库或鉴权态。
+- 数据：Harness / Tool / Skill / Expert 四页直接消费 B1 DTO（经 `CMP-bff` 同源访问），写操作走 B1 并带 `If-Match`；客户端节点详情、工作区注册页与目录浏览页经 `API-41`、`API-63`–`API-68` 直接消费 client 与工作区接口；工作流列表/编辑器经 `workflow/data` 消费 B3 `/api/v1/workflows*`；运行列表/详情/发起运行经 `run/data` 消费 B4 `/api/v1/runs`、`/api/v1/workflows/{id}/runs` 与 `/api/v1/run-inputs`（图片初始资料：提交时上传、启动绑定、详情读取；状态机与节点推进由后端运行编排服务 拥有）；`layout/viewport` 由前端拥有/后端透传。效能看板、旧工作区两页（MOCK 演示，导航入口已由 live 工作区替代）与个人 Key 管理仍由 `assets/js/mock-data.js` 的 `MOCK` 具名导出提供，写操作只改内存；这四页自 2026-11-12 起**默认关闭**（导航隐藏、直达显示占位页），地址带 `?demo=1` 才恢复，开关存 sessionStorage `df-demo-pages`（`REQ-0018` / `SCN-0020`）。前端不直接持有数据库或鉴权态。
 - 服务：`server.js`（Node 原生 `http`）是组合根，做静态托管、`/` 302 与 `CMP-bff` 挂载；`CMP-bff` 只透明转发 `/api/v1/*` 与 `/healthz`，不承载业务逻辑。
-- 验证：`tools/check-docs.js`（五态文档）、`tools/check-deps.js`（依赖准入）、`tools/check-architecture.js`（ESM import 图与边界）、`tools/check-scenario-trace.js`（核对场景卡 / Playwright runner / 外部执行层；统计以 `design/scenarios/_index.md` 为准）、`npm run test:bff`（BFF stub 上游）、`tools/smoke-test.js`（Playwright 13 页结构冒烟）、`tools/verify-user-menu.js`（Playwright WebKit，SCN-0001 45 条断言）、`tools/verify-workflow-list.js` / `tools/verify-workflow-editor.js`（SCN-0018/0019，fake B3 + Playwright）；`npm test` 串联零运行时依赖门禁、oxlint 风格门禁、BFF 单测、Playwright 业务场景与工作流场景；人工 Safari 走查为发布门禁。
+- 验证：`tools/check-docs.js`（五态文档）、`tools/check-deps.js`（依赖准入）、`tools/check-architecture.js`（ESM import 图与边界）、`tools/check-scenario-trace.js`（核对场景卡 / Playwright runner / 外部执行层；统计以 `design/scenarios/_index.md` 为准）、`npm run test:bff`（BFF stub 上游）、`tools/smoke-test.js`（Playwright 16 页结构冒烟）、`tools/verify-user-menu.js`（Playwright WebKit，SCN-0001 45 条断言）、`tools/verify-workflow-list.js` / `tools/verify-workflow-editor.js`（SCN-0018/0019，fake B3 + Playwright）、`tools/verify-client-workspaces.js`（SCN-0028–0030，fake B1/B3 + Playwright）；`npm test` 串联零运行时依赖门禁、oxlint 风格门禁、BFF 单测、Playwright 业务场景与工作流场景；人工 Safari 走查为发布门禁。
 - 明确不做：真实工作流执行引擎、Agent 运行时、CI/CD 触发、权限体系、密钥加密存储、移动端适配、前端持久化；BFF 不做 CORS、鉴权、TLS、DTO 映射、revision 缓存或聚合。
 
 ## 2 组件地图
 
-### 2.1 业务组件（13 个 `CMP-*`）
+### 2.1 业务组件（14 个 `CMP-*`）
 
 | 组件 | 页面入口 | 源码 | 职责 |
 |---|---|---|---|
-| `CMP-ui-shell` | 13 页公共外壳 | `assets/js/ui.js` | 顶栏、左侧导航、面包屑/页头、用户区、待确认角标、字号缩放、`DF.*` 原语 |
+| `CMP-ui-shell` | 16 页公共外壳 | `assets/js/ui.js` | 顶栏、左侧导航、面包屑/页头、用户区、待确认角标、字号缩放、`DF.*` 原语 |
 | `CMP-workflow-list` | `pages/workflow-list.html` | `workflow-list.js` | B3 工作流列表、筛选、统计、新建向导/复制/改名/删除/导入导出；无运行入口 |
 | `CMP-workflow-editor` | `pages/workflow-editor.html?id=` | `workflow-editor.js` + `workflow/views/*` + `workflow/expert-picker.js` | 画布阶段/节点/边编辑、双击 90% 属性弹层、专家卡片与选择弹层、本地校验、手动保存、DSL 预览与导出；无发布/版本/运行 |
-| `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表（提交内容摘要与两行条目）、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径与全窗口阅读、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentPreview）、按轮会话日志下载；后端未提供的控制入口置灰 |
+| `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表（提交内容摘要与两行条目）、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择；路径选择器含已登记工作区与本机历史）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径与全窗口阅读、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentPreview）、按轮会话日志下载；后端未提供的控制入口置灰 |
 | `CMP-run-files` | `instance-detail.html` 节点弹层/页头任务文件 | `run/views/files.js` | 运行任务文件只读浏览：根切换、面包屑、目录懒加载、Markdown/文本/二进制/截断预览、全窗口阅读（100% 视口、列表可折叠） |
 | `CMP-run-session` | `instance-detail.html` 节点弹层执行会话 | `run/views/session.js` | 执行会话只读：详情、历史事件、`EventSource` 实时追加、raw 下载；无 sessionId |
 | `CMP-skills` | `pages/skills.html` + `pages/skill-detail.html?id=&mode=` | `skills.js`、`skill-detail.js`、`skill-common.js`、`skill-detail-markdown.js`、共享面板 `skill-panel*.js` | Skill 列表、筛选、启停、删除、引用方；专门页只做外壳，查看/编辑/新建由共享面板 `SKP` 承接（正文用 Milkdown 渲染、编辑走草稿），专家弹层复用同一面板 |
 | `CMP-experts` | `pages/experts.html` | `experts.js` | 专家列表（搜索/状态/按工作流筛选）、五区详情/编辑、Skill/工具组合、Skill 行打开共享面板（`SKPM`）查看/编辑 Skill、启停 |
-| `CMP-harnesses` | `pages/harnesses.html` | `harnesses.js` | 设施列表、注册、健康/配额、启停、删除 |
+| `CMP-harnesses` | `pages/harnesses.html` + `pages/harness-detail.html?id=` | `harnesses.js`、`harness-detail.js` | 客户端节点列表、注册、独立详情、client 绑定/解绑、本节点工作区只读列表、编辑/绑定弹窗、启停、删除 |
 | `CMP-tools` | `pages/tools.html` | `tools.js` | 工具注册表、注册、模拟调试、引用方、删除保护 |
 | `CMP-analytics` | `pages/analytics.html` | `analytics.js` | KPI、趋势、阶段准出、评审记录、Skill 审计（只读） |
-| `CMP-workspaces` | `workspaces.html` + `workspace-detail.html?id=` | `workspaces.js`、`workspace-detail.js` | 工作区列表、三步新建、详情、连通性、归档/清理 |
+| `CMP-workspaces` | `workspaces.html` + `workspace-detail.html?id=` | `workspaces.js`、`workspace-detail.js` | 旧 MOCK 工作区列表、三步新建、详情、连通性、归档/清理；隐藏演示 |
+| `CMP-client-workspaces` | `pages/client-workspaces.html` + `pages/client-workspace-explorer.html?clientId=&path=` | `client-workspaces/{data,paths,file-view}.js`、对应页面 JS | 按 client 注册/解除工作区、目录浏览、文件只读预览与全屏阅读、新建一级目录、登记当前目录 |
 | `CMP-keys` | `pages/keys.html` | `keys.js` | git/LLM Key 列表、添加、掩码、校验、绑定用途、删除 |
 
 ### 2.2 共享模块与基础设施
 
 | 模块 | 源码 | 对外契约 | 说明 |
 |---|---|---|---|
-| 外壳/公共组件 | `assets/js/ui.js`（具名导出 `DF`） | `DF.renderShell`、`DF.menu`、`DF.modal.*`、`DF.drawer`、`DF.table/empty/field/kv/statCard/tabsHtml`、`DF.zoomK/zoomOnFixed`、`DF.ls*/ss*`、`DF.download/deep/esc` | 13 页共用；不含业务规则 |
+| 外壳/公共组件 | `assets/js/ui.js`（具名导出 `DF`） | `DF.renderShell`、`DF.menu`、`DF.modal.*`、`DF.drawer`、`DF.table/empty/field/kv/statCard/tabsHtml`、`DF.zoomK/zoomOnFixed`、`DF.ls*/ss*`、`DF.download/deep/esc` | 16 页共用；不含业务规则 |
 | 模拟数据 | `assets/js/mock-data.js`（具名导出 `MOCK`） | 集合 + `MOCK.byId/now/m/mts` | 原型夹具；读写都在内存 |
 | 共享数据层 | `assets/js/api.js`（具名导出 `API`） | `list/get/create/update/toggle/remove/document/categories/errorText` | B1 四页共用；revision 缓存 + 文档 ETag/文本缓存；不做 DTO 映射、不回落 MOCK |
 | 工作区共用 | `assets/js/pages/workspace-common.js`（具名导出 `WSC`） | `treeHtml/createdText/readNewWs/saveNewWs/dropNewWs/syncNewWs/pad` | 仅 `CMP-workspaces` 两页使用 |
@@ -53,6 +54,7 @@ updated: 2026-12-19
 | 运行数据服务 | `assets/js/run/data.js` | `CMP-run-data` §0 的 16 个操作 + 状态词表 | B4 run 唯一读写入口；页面不得直接 `fetch /api/v1/runs*`；含初始资料上传/删除/列表/内容 URL 与 client 文件/session 只读方法；规格见 `components/run-data/spec.md` |
 | Markdown 编辑器适配 | `assets/js/shared/markdown-editor.js` | `mountMarkdown/destroyMarkdown` | Milkdown 7.7.0（`DEP-0001`）唯一入口；Skill 正文与运行意图共用；不泄漏第三方类型 |
 | Markdown 显示渲染 | `assets/js/shared/markdown.js` | `renderMarkdown/renderInline` | 只读渲染模型输出（运行节点消息）；先转义后出标签，链接只放行 http(s)/mailto/站内路径 |
+| 文件预览 | `assets/js/shared/file-preview.js` | 文件头、Markdown/文本/二进制/截断渲染与语言标签 | 运行文件 `CMP-run-files` 与客户端目录浏览共用；不取数、不导航、不宿主全屏 |
 | 工作流领域模型/校验 | `assets/js/workflow/model.js`、`validate.js` | 图映射、ID、DSL、B3 规则镜像 | 无 DOM/network；供数据服务与编辑器复用 |
 | 工作流视图 | `assets/js/workflow/views/{canvas,inspector,dsl}.js`、`workflow/expert-picker.js` | 画布/属性/DSL 纯视图；专家卡片与选择弹层 | 编辑器按领域与视图拆分；交互编排留在页面；picker 不发请求，详情由页面注入 `loadDetail` |
 | 画布几何 | `assets/js/shared/canvas-geometry.js` | `NODE_W/NODE_H/NODE_SIDES`、`canvasSize/portPos/autoSides/edgeSides/edgePath/edgeMarkers/rollbackLabelPos/viewportTransform` | 编辑器与运行轨迹共用的纯几何；无 DOM/网络/状态；`workflow/model` 的 `NODE_SIDES` 从这里转出 |
@@ -63,14 +65,16 @@ updated: 2026-12-19
 
 | 调用方 | 被调方 | 契约 | 方式 | 备注 |
 |---|---|---|---|---|
-| 页面 JS | `DF` | `DF.renderShell` / 公共组件 | 同步，ESM import | 13 页统一外壳；禁止绕开 `DF` 自建弹层/表格 |
+| 页面 JS | `DF` | `DF.renderShell` / 公共组件 | 同步，ESM import | 16 页统一外壳；禁止绕开 `DF` 自建弹层/表格 |
 | 页面 JS | `MOCK` | 集合读取 + 内存写 | 同步，ESM import | 只读为主；写只改内存 |
 | 页面 JS（B1 四类资产） | `API` | `/api/v1` DTO + `/skills/{id}/document` | HTTP，同源 | 四页直接用 DTO；文档视图只用 API-31 原文；不建客户端视图模型；不直连 3100 |
 | 工作流两页 | `workflow/data` | B3 `/api/v1/workflows*` | HTTP，同源 | 唯一读写入口；写带 `If-Match`；不直连 3100 |
 | 工作流两页 | `workflow/model` / `validate` / `views` | 图映射、本地规则、纯视图 | 同步，ESM import | 不碰网络；`validate` 镜像 B3 规则 |
 | 工作流两页 / 运行详情 | `shared/canvas-geometry` | 画布几何与视口 transform | 同步，ESM import | 同一份连线几何；编辑器与运行页只各自组装 SVG/节点 HTML |
 | 运行两页 | `run/data` | B4 `/api/v1/runs*`、启动端点与 `/api/v1/run-inputs` | HTTP，同源 | 唯一读写入口；不推断状态机、不缓存；含初始资料上传/删除/列表/内容 URL、client 文件/session 只读方法与 SSE/raw URL、超时续跑端点 |
-| 运行详情 | `run/views/files` | 文件只读视图 + 当前目录绝对路径 + 全窗口阅读 | 同步，ESM import | 只经 `run/data` 取数；`roots` 由页面从 `RunDetail.taskSpacePath/workspacePath` 传入；全窗口由页面经 `onFullModeChange` 切换宿主弹层；不 import 页面 |
+| 客户端工作区两页 | `client-workspaces/data` | `API-63`–`API-68` | HTTP，同源 | 工作区登记/解除、目录列表/读文本/建目录的唯一数据入口；页面不直接 fetch client |
+| 运行文件 / 客户端目录浏览 | `shared/file-preview` | 文件内容预览渲染 | 同步，ESM import | 共用 Markdown/文本/二进制/截断规则；宿主仍各自负责导航与全屏 |
+| 运行详情 | `run/views/files` | 文件只读视图 + 当前目录绝对路径 + 全窗口阅读 | 同步，ESM import | 只经 `run/data` 取数；`roots` 由页面从 `RunDetail.taskSpacePath/workspacePath` 传入；全窗口由页面经 `onFullModeChange` 切换宿主弹层；不 import 页面；预览渲染走 `shared/file-preview` |
 | 运行详情 | `run/views/expert` | 专家/Skill/最初请求/历次提示词（`CMP-instances` 内部视图） | 同步，ESM import | 专家详情与提示词由页面注入 loader；Skill 打开回调由页面提供；不 import 页面 |
 | 运行详情 | `run/views/session` | 会话只读视图 + `EventSource` | 同步，ESM import | 只经 `run/data` 取数；unmount 必关流；概览宽屏单行/窄屏换行 |
 | 运行两页 | `workflow/data` / `workflow/model` | 工作流图与坐标 | HTTP + 同步 | 详情优先读 `RunDetail.graph`（冻结快照）；仅快照缺失时回退只读工作流图，不改图 |
@@ -108,7 +112,7 @@ updated: 2026-12-19
 ### 4.1 页面入口契约
 
 - 列表/配置页：`/pages/<name>.html`。
-- 详情页：`/pages/instance-detail.html?id=<runId>`、`/pages/workspace-detail.html?id=<workspaceId>`、`/pages/workflow-editor.html?id=<workflowId>`、`/pages/skill-detail.html?id=<skillId>&mode=<view|edit|new>`；MOCK 页缺省时回落到夹具第一条；工作流编辑器与 Skill 专门页缺 `id`/404 显式报错，不回落。
+- 详情页：`/pages/instance-detail.html?id=<runId>`、`/pages/harness-detail.html?id=<harnessId>`、`/pages/workspace-detail.html?id=<workspaceId>`、`/pages/workflow-editor.html?id=<workflowId>`、`/pages/skill-detail.html?id=<skillId>&mode=<view|edit|new>`；工作区注册/浏览为 `/pages/client-workspaces.html?clientId=`、`/pages/client-workspace-explorer.html?clientId=&path=`；MOCK 页缺省时回落到夹具第一条；工作流编辑器与 Skill 专门页缺 `id`/404 显式报错，不回落；节点详情缺 `id` 显示错误与返回列表。
 - 所有页面加载后由 `DF.renderShell` 生成外壳；页面主体写入 `#page-body`。
 
 ### 4.2 组件操作契约
@@ -121,15 +125,16 @@ updated: 2026-12-19
 | `CMP-instances` | `#list`、`#launch`、`#detail`、`#cancel`、`#decide`、`#resume-node`、`#session-log`、`#run-files`、`#node-modal` |
 | `CMP-skills` | `#list`、`#create`、`#edit`、`#toggle`、`#delete`、`#detail-page`、`#document`、`#panel` |
 | `CMP-experts` | `#list`、`#create`、`#edit`、`#toggle`、`#detail`、`#picker`、`#skill-open` |
-| `CMP-harnesses` | `#list`、`#register`、`#detail`、`#toggle`、`#delete` |
+| `CMP-harnesses` | `#list`、`#register`、`#detail`、`#bind-client`、`#unbind-client`、`#workspaces`、`#toggle`、`#delete` |
 | `CMP-tools` | `#list`、`#register`、`#edit`、`#refs`、`#delete` |
 | `CMP-analytics` | `#overview`、`#trend`、`#stage-pass`、`#review-records`、`#skill-audit` |
-| `CMP-workspaces` | `#list`、`#create`、`#detail`、`#check-connection`、`#archive`、`#delete` |
+| `CMP-workspaces` | `#list`、`#create`、`#detail`、`#check-connection`、`#archive`、`#delete`（旧 MOCK） |
+| `CMP-client-workspaces` | `#list`、`#browse`、`#open-directory`、`#read-file`、`#create-directory`、`#register`、`#unregister`、`#fullscreen-read` |
 | `CMP-keys` | `#list`、`#create-git`、`#create-llm`、`#verify`、`#bind`、`#delete` |
 
 ### 4.3 共享契约不变量
 
-- 13 页外壳结构一致；`DF.menu` 默认左缘、`#user-menu` 使用 `alignRight` 右缘语义，不得互换。
+- 16 页外壳结构一致；`DF.menu` 默认左缘、`#user-menu` 使用 `alignRight` 右缘语义，不得互换。
 - MOCK 页关闭只由 `CMP-ui-shell` 的 `DF.mockPageGate` / 导航过滤实现；页面 JS 不得各自判断 URL 或复制占位页。
 - 缩放系数只通过 `DF.zoomK()` / `DF.zoomOnFixed()` 获取；页面不得缓存或自算。
 - 弹窗 footer 按钮以最近容器为作用域绑定；同一 id 全文档唯一；先 `innerHTML` 后 `appendChild`。
@@ -146,13 +151,14 @@ updated: 2026-12-19
 | `MOCK.workflows` | 无（只读夹具） | 实例页（MOCK） | 内存 | 工作流两页已切 B3，不再写夹具 |
 | `MOCK.instances` | 无（运行两页已切 B4） | 其余 MOCK 页的外壳角标演示数据 | 内存 | 只读夹具；刷新复位 |
 | `MOCK.workspaces` | `CMP-workspaces` | 列表、编辑器、实例、Key 绑定 | 内存 | 单写；刷新复位 |
-| B1 Harness/Tool/Skill/Expert | 四个资产页 | 四个资产页 | B1 PostgreSQL | B1 事务 + `If-Match`；不写 `MOCK` |
+| B1 Harness/Tool/Skill/Expert | 四个资产页与客户端节点页 | 四个资产页、客户端节点详情 | B1 PostgreSQL | B1 事务 + `If-Match`；不写 `MOCK` |
+| 客户端工作区记录 / client 文件 | 编排侧 `API-63`–`API-65` / client 文件面 `API-66`–`API-68` | 客户端节点详情、工作区注册页、目录浏览页 | 编排侧 `workspace` 表；文件不落盘 | 由后端与 client 拥有；页面不缓存目录条目、不落盘内容、不写本地 |
 | B1 Skill 文档文本/ETag | 无（`API` 派生缓存） | `CMP-skills` 文档视图 | 内存 | 按 skill revision 失效；304 复用上次文本；刷新复位 |
 | `MOCK.experts/skills/tools/harnesses` | 无（四页已切 B1） | 其余 MOCK 页的演示数据 | 内存 | 只读夹具；刷新复位；工作流向导的专家列表走 B1 |
 | `MOCK.keys` | `CMP-keys` | 工作区绑定、Key 列表 | 内存 | 单写；刷新复位 |
 | `MOCK.analytics` | —（只读） | 效能看板 | 内存 | 只读夹具 |
 | `MOCK.knowledgeTree` | —（只读） | 编辑器节点配置 | 内存 | 只读夹具 |
-| `df-font` / `df-collapsed` | `CMP-ui-shell` | 外壳、13 页 | localStorage | UI 偏好；跨页保留 |
+| `df-font` / `df-collapsed` | `CMP-ui-shell` | 外壳、16 页 | localStorage | UI 偏好；跨页保留 |
 | `wl-view` | `CMP-workflow-list` | 本页 | localStorage | UI 偏好；跨页保留 |
 | `df-run-session-filter` | `CMP-run-session` | 执行会话 | localStorage | UI 偏好；多选类别集合；非法/空回落「活动」 |
 | `df-launch-workspace-paths` | `CMP-instances`（`run/launch-prefs`） | 发起运行弹窗 | localStorage | UI 偏好；按 `clientId` 保存最近 10 条工作区绝对路径，最近置顶、成功后写入；默认带出最近一条；非法/损坏按空历史 |
@@ -176,17 +182,18 @@ updated: 2026-12-19
 
 ## 7 验证矩阵
 
-| 组件 | check-docs（模块卡 + REQ/SCN） | Playwright 13 页 | 场景 | 人工 Safari |
+| 组件 | check-docs（模块卡 + REQ/SCN） | Playwright 16 页 | 场景 | 人工 Safari |
 |---|---|---|---|---|
 | `CMP-ui-shell` | ✓ | ✓ | `SCN-0001` verified（45/45） | 待验收（R9） |
 | `CMP-workflow-list` | ✓ | ✓ | `SCN-0018` verified（15/15） | — |
 | `CMP-workflow-editor` | ✓ | ✓ | `SCN-0019` verified（28/28） | — |
 | `CMP-workflow-data` | ✓ | — | `SCN-0018/0019` 页面路径 + 26 条纯逻辑 | — |
 | `CMP-run-data` | ✓ | — | `SCN-0004` 页面路径 | — |
-| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（26/26）+ `SCN-0022` verified（8/8）+ `SCN-0021` verified（15/15） | — |
+| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（26/26）+ `SCN-0022` verified（8/8）+ `SCN-0021` verified（15/15）+ `SCN-0030` verified（4/4） | — |
 | `CMP-skills` | ✓ | ✓ | `SCN-0005` 4/4 + `SCN-0014` 5/5 + `SCN-0015` 4/4 + `SCN-0016` 4/4 + `SCN-0017` 4/4；引擎 29/29；`SCN-0013` 已废弃 | — |
 | `CMP-experts` | ✓ | ✓ | `SCN-0006` verified（4/4） | — |
-| `CMP-harnesses` | ✓ | ✓ | `SCN-0007` verified（4/4） | — |
+| `CMP-harnesses` | ✓ | ✓ | `SCN-0007` verified（4/4）+ `SCN-0028` verified（5/5） | — |
+| `CMP-client-workspaces` | ✓ | ✓ | `SCN-0029` verified（5/5） | — |
 | `CMP-tools` | ✓ | ✓ | `SCN-0008` verified（4/4） | — |
 | `CMP-analytics` | ✓ | ✓ | `SCN-0009` verified（4/4） | — |
 | `CMP-workspaces` | ✓ | ✓ | `SCN-0010` verified（4/4） | — |
@@ -194,21 +201,21 @@ updated: 2026-12-19
 | `CMP-bff` | ✓ | — | `SCN-0012` verified（BFF 12/12） | — |
 
 - 语法层：`node --check` 全部页面 JS、`bff/*.js`、`tests/bff/*.js`。
-- 结构层：`node tools/smoke-test.js`（Playwright WebKit；13/13 页面）。
+- 结构层：`node tools/smoke-test.js`（Playwright WebKit；16/16 页面）。
 - 引擎层：`node tools/verify-user-menu.js`（需 Playwright WebKit 与运行中的 `:3000`）。
-- 业务场景层：`node tools/verify-m1-scenarios.js`（Playwright，71/71；各场景至少 3 正 1 反）；工作流：`npm run test:workflow`（纯逻辑 32/32 + SCN-0018 15/15 + SCN-0019 24/24）；B1 真实验证：`tools/verify-b1-pages.js`（读 4/4）；`tools/verify-b1-writes.js`（写 4/4，2026-10-30 已确认并清理）。
+- 业务场景层：`node tools/verify-m1-scenarios.js`（Playwright，各场景至少 3 正 1 反）+ `node tools/verify-client-workspaces.js`（SCN-0028–0030，14/14）；工作流：`npm run test:workflow`（纯逻辑 32/32 + SCN-0018 15/15 + SCN-0019 24/24）；B1 真实验证：`tools/verify-b1-pages.js`（读 4/4）；`tools/verify-b1-writes.js`（写 4/4，2026-10-30 已确认并清理）。
 - BFF 层：`npm run test:bff`（Node `node:test` + stub 上游；12 条契约断言，含 `If-None-Match`/304）。
 - 人工层：Safari 走查为发布门禁；未完成不宣称“浏览器全兼容”。
-- **M1 十页 + B1/Skill v2/Skill 专门页场景已 verified**：M1 40/40；全量 Playwright 71/71（数量见 `design/scenarios/_index.md`）；专门页另加引擎层 29/29。
+- **M1 十页 + B1/Skill v2/Skill 专门页 + 客户端节点/工作区场景已 verified**：M1 40/40；全量 Playwright 场景见 `design/scenarios/_index.md`；专门页另加引擎层 29/29。
 
 ## 8 已知偏差与基线登记
 
 1. **M1 追溯与验收闭环**：10 个页面已补 M1 追溯；原列表/编辑器场景已归档，其余场景 `verified`，M1 40/40 通过，10 张 REQ 转 `delivered`（R7/R10 关闭）。冒烟仍不是业务验收。
 2. **MOCK 多写/复位**：工作流两页已切 B3；其余 MOCK 集合单写但都只改内存，刷新复位，无事务/并发控制（R8）。
 3. **Safari 人工未完成**：engine 层只覆盖 WebKit 2104 的 transform 兜底路径；zoom 路径需真实 Safari 确认（R1/R9）。
-4. **页面组件不是独立部署单元**：13 个业务组件 + 1 个基础设施组件（`CMP-bff`）共享 `DF`/`MOCK`（BFF 不共享）；按页面入口划分；不引入模块打包、事务或分层过度设计（KISS）。
+4. **页面组件不是独立部署单元**：14 个页面组件 + 2 个数据组件（`run-data` / `workflow-data`）+ `CMP-bff` 共享 `DF` 或数据入口（BFF 不共享）；按页面入口划分；不引入模块打包、事务或分层过度设计（KISS）。
 5. **静态服务与 BFF 仅本地**：无鉴权、无 TLS；只服务 `pages/` 与 `assets/`，BFF 只转发 `/api/v1/*` 与 `/healthz`，均绑定 `127.0.0.1`。
-6. **B1 四类资产与 B3 工作流已接入**：`CMP-bff` 12 条单测通过；四个资产页直接消费 B1 DTO，工作流两页经 `workflow/data` 消费 B3（`layout/viewport` 透传）；B1 真实读写由 `tools/verify-b1-*` 覆盖；B3 页面契约由 `tools/verify-workflow-*` 覆盖（fake B3）；真实 B3 写路径已于 2026-10-30 用临时记录验证创建/保存/删除并清理；实例/效能/工作区/Key 仍 MOCK。
+6. **B1 四类资产与 B3 工作流已接入**：`CMP-bff` 12 条单测通过；四个资产页直接消费 B1 DTO，工作流两页经 `workflow/data` 消费 B3（`layout/viewport` 透传）；B1 真实读写由 `tools/verify-b1-*` 覆盖；B3 页面契约由 `tools/verify-workflow-*` 覆盖（fake B3）；真实 B3 写路径已于 2026-10-30 用临时记录验证创建/保存/删除并清理；实例已 live；效能看板、旧工作区 MOCK 页与个人 Key 管理仍 MOCK。
 7. **运行时依赖改为准入制**：基线由「无第三方运行时依赖」改为「默认零 + 准入登记（`DEP-xxxx`）」；当前已登记 `DEP-0001`（Milkdown 7.7.0，查看与编辑共用 + Prism 语法高亮，177.6 KB gzip，按需加载）；门禁 `tools/check-deps.js`；三条红线（工具链/服务端零依赖、禁 CDN）见 `design/dependencies.md`。
 
 ## 9 查阅与变更

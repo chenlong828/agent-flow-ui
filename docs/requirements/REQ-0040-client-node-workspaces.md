@@ -1,7 +1,7 @@
 ---
 layer: requirements
 module: global
-status: accepted
+status: delivered
 updated: 2026-12-19
 req: REQ-0040
 ---
@@ -18,4 +18,4 @@ req: REQ-0040
 | 约束 | 只消费编排侧 `/api/v1`：绑定走 `PATCH /harnesses/{id}/client`（`API-41`），工作区注册表与目录文件访问走 `API-63`–`API-68`；浏览器不直连 client，也不直接访问文件系统。client 文件操作要求 client 已连接且声明 `workspace-files` 能力，`API-63`–`API-65` 不要求 client 在线；未绑定 Harness 的 clientId 不展示其工作区；工作区页必须先选择客户端节点，只加载该 clientId 的工作区，不加载其他 client、不提供「全部客户端」；新建目录只创建一级空目录；登记只校验名称/路径形状与唯一性，不检查目录存在；列表与文本遵守 client 的 2000 条 / 1 MiB 上限并展示截断标志；目录内容、文本、workspace 列表不写入 localStorage/sessionStorage，只在页面内存中存在；登记、浏览、解除都以服务端响应为准，不在页面侧推断目录存在或权限。 |
 | 影响场景 | `SCN-0028`（客户端节点独立详情、client 绑定与工作区入口）、`SCN-0029`（客户端工作区注册、目录浏览与文件查看） |
 | 澄清记录 | 2026-12-19 用户确认：① 升级现有 Harness 管理，不新增独立 client 实体；Harness 是客户端节点入口；② 新增顶级「工作区」注册页，同时在客户端节点详情内展示本节点的工作区列表；③ 探索态需要能查看文件内容，交互与当前运行文件视图一致；④ 本轮一并设计 client 绑定；⑤ 发起运行时一并支持从已登记工作区选择，另见 `REQ-0041`；⑥ 详情不再使用右侧抽屉，改为独立页面，详情中的编辑不再用右侧抽屉；⑦ 布局采用方案 B：注册列表 + 独立的全宽目录浏览页；⑧ 节点页导航改名为「客户端节点」，工作区放在「基础配置」；⑨ 工作区页只按 client 查看，必须先选择客户端节点，不提供「全部客户端」、不做跨 client 汇总。具体布局与数据约束见 [`interaction-design.md`](../works/2026-12-19-client-workspaces/interaction-design.md)，已于 2026-12-19 完成交互评审并确认冻结。 |
-| 状态 | `accepted`（2026-12-19 交互设计评审确认并冻结） |
+| 状态 | `delivered`（2026-12-20；`SCN-0028`、`SCN-0029` 均 verified，5/5；交互设计 2026-12-19 冻结） |

@@ -1,16 +1,16 @@
 ---
 layer: design
 module: client-workspaces
-status: designed
+status: verified
 flow: client-workspace
 scenario: SCN-0029
 execution: playwright
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # SCN-0029 客户端工作区注册、目录浏览与文件查看
 
-> 状态：designed（2026-12-19 交互设计冻结）。实现前按 `works/2026-12-19-client-workspaces/interaction-design.md` 与 P1 任务拆分执行。
+> 状态：verified（2026-12-20）。交互设计见 `works/2026-12-19-client-workspaces/interaction-design.md`。
 
 ## 入口
 
@@ -39,12 +39,12 @@ updated: 2026-12-19
 
 ## 测试
 
-执行层：Playwright WebKit（待新建 `tools/verify-client-workspaces.js` 与 B1 测试替身）。当前为 draft，尚未执行。
+执行层：Playwright WebKit + fake B1 测试替身；`node tools/verify-client-workspaces.js SCN-0029`。最近一次执行：2026-12-20，5/5 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
-| SCN-0029-T1 | 正 | 工作区页未选择 client 时不显示任何工作区、不请求 `API-63`；选择后只显示该 client 的名称、路径与登记时间，切 client 重新加载且不混入上一个 client；名称/路径搜索得到当前 client 的正确子集；未选择、无绑定 client、选中 client 空列表各自有空态与下一步入口 | 待新建 |
-| SCN-0029-T2 | 正 | 进入目录浏览可从 home 或指定路径列目录，面包屑/路径输入/主目录可跳转；Markdown 渲染、代码文本、二进制、截断提示与目录 2000 条提示均按服务端返回显示；全屏阅读进入 100% 视口、可折叠列表、Esc 退出 | 待新建 |
-| SCN-0029-T3 | 正 | 新建一级目录后刷新并进入；登记当前目录成功并提示已登记；重复名称/路径按字段显示冲突且不写入；解除登记二次确认后记录消失，提示不删除目录 | 待新建 |
-| SCN-0029-T4 | 正 | 文件/目录区在 client 离线、无 `workspace-files` 能力、权限不足、文件不存在、父目录缺失、目录已存在时分别显示对应错误，不显示为空目录；地址栏非法路径不发请求 | 待新建 |
-| SCN-0029-T5 | 反 | client 离线或能力缺失时，当前 client 的工作区列表、解除登记与手动登记仍可用，登记不依赖 client 在线；未绑定 client 的节点不出现在选择器；目录浏览失败不影响列表与页面内其他操作 | 待新建 |
+| SCN-0029-T1 | 正 | 工作区页未选择 client 时不显示任何工作区、不请求 `API-63`；选择后只显示该 client 的名称、路径与登记时间，切 client 重新加载且不混入上一个 client；名称/路径搜索得到当前 client 的正确子集；未选择、无绑定 client、选中 client 空列表各自有空态与下一步入口 | `tools/verify-client-workspaces.js#scn0029T1` |
+| SCN-0029-T2 | 正 | 进入目录浏览可从 home 或指定路径列目录，面包屑/路径输入/主目录可跳转；Markdown 渲染、代码文本、二进制、截断提示与目录 2000 条提示均按服务端返回显示；全屏阅读进入 100% 视口、可折叠列表、Esc 退出 | `tools/verify-client-workspaces.js#scn0029T2` |
+| SCN-0029-T3 | 正 | 新建一级目录后刷新并进入；登记当前目录成功并提示已登记；重复名称/路径按字段显示冲突且不写入；解除登记二次确认后记录消失，提示不删除目录 | `tools/verify-client-workspaces.js#scn0029T3` |
+| SCN-0029-T4 | 正 | 文件/目录区在 client 离线、无 `workspace-files` 能力、权限不足、文件不存在、父目录缺失、目录已存在时分别显示对应错误，不显示为空目录；地址栏非法路径不发请求 | `tools/verify-client-workspaces.js#scn0029T4` |
+| SCN-0029-T5 | 反 | client 离线或能力缺失时，当前 client 的工作区列表、解除登记与手动登记仍可用，登记不依赖 client 在线；未绑定 client 的节点不出现在选择器；目录浏览失败不影响列表与页面内其他操作 | `tools/verify-client-workspaces.js#scn0029T5` |

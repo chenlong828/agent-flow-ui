@@ -39,7 +39,7 @@ updated: 2026-11-19
 
 ## 测试
 
-执行层：Playwright WebKit + 本地静态 HTTP + fake B1（`tools/fake-b1.js` 增加 `run-inputs` 暂存/绑定/内容与失败注入；粘贴/拖放用合成事件 + 伪 `clipboardData`/`dataTransfer` 载荷）。逻辑层：`node --test tests/shared`（暂存校验、并发 3、顺序、回滚、上传错误归一）。可执行：`node tools/verify-m1-scenarios.js SCN-0024`。最近一次执行：2026-11-19，6/6 通过；`node --test tests/shared` 27/27。
+执行层：Playwright WebKit + 本地静态 HTTP + fake B1（`tools/fake-b1.js` 增加 `run-inputs` 暂存/绑定/内容与失败注入；粘贴/拖放用合成事件 + 伪 `clipboardData`/`dataTransfer` 载荷）。逻辑层：`node --test tests/shared`（暂存校验、并发 3、顺序、回滚、上传错误归一）。可执行：`node tools/verify-m1-scenarios.js SCN-0024`。最近一次执行：2026-12-20 随全量场景复跑，6/6 通过；`npm run test:scenarios` 106/106。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|

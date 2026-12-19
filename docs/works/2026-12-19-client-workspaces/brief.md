@@ -2,7 +2,7 @@
 layer: works
 module: global
 status: active
-updated: 2026-12-19
+updated: 2026-12-20
 procedure: 2026-12-19-client-workspaces
 level: P1
 ---
@@ -16,7 +16,7 @@ level: P1
 
 前置：后端已交付 `API-41`（绑定 client）、`API-63`–`API-68`（工作区登记、目录浏览、读文本、建一级目录）；client 已实现 `workspace-files` 文件面。本工序只改 `agent-flow-ui`，不再改后端与 client。
 
-本期先交付交互设计并完成交互式评审；用户确认后再拆分实现任务。当前不写页面代码。
+交互设计已于 2026-12-19 评审确认并冻结；本工序已完成实现与自动化验证，待真实 B1 数据写入走查后收口。
 
 ## 背景
 
@@ -32,18 +32,22 @@ level: P1
 ## 验收标准
 
 1. 交互设计评审稿覆盖：导航与页面地图、节点独立详情、client 绑定、工作区注册列表、目录浏览与文件查看、发起运行选择器、状态/错误文案、布局候选与取舍、数据/接口映射、组件边界与评审待决项。
-2. 交互设计已确认并冻结（2026-12-19）；实现任务按 P1 另行拆分，拆分前不写代码。
+2. 交互设计已确认并冻结（2026-12-19）；实现任务按 P1 拆分。
 3. 实现完成后：`SCN-0028`、`SCN-0029`、`SCN-0030` 通过；`npm run test:gate` 通过；真实 B1 环境完成绑定、登记、目录浏览、读文本、建目录、解除登记与发起选择的走查。
-4. 文档同步：组件规格（`CMP-harnesses`、新的客户端工作区组件、`CMP-instances`、`CMP-run-files` 视复用结论）、UI 外壳导航、场景索引、架构地图、`README.md` 与工序 `result.md`。
+4. 文档同步：组件规格（`CMP-harnesses`、`CMP-client-workspaces`、`CMP-instances`、`CMP-run-files`）、UI 外壳导航、场景索引、架构地图、`README.md` 与工序 `result.md`。
 
 ## 任务表
 
 | ID | 类型 | 组件 | 状态 | 装载清单 |
 |---|---|---|---|---|
-| T-0040-01 | design | 无（跨组件交互与架构设计） | 已完成（2026-12-19 评审确认冻结） | 本 brief、`interaction-design.md`、`REQ-0040`、`REQ-0041`、`SCN-0028`–`SCN-0030`、`harnesses`/`instances`/`run-files`/`client-workspaces` 规格、编排侧 UI 交接 |
-| T-0040-02 | design | 无（实现/验证设计） | 待开始（实现任务拆分前） | 同上 + 评审结论 + 后端 OpenAPI 的 `Workspace*` DTO 与 `API-41` |
-| T-0040-03 | change | 待拆：`CMP-ui-shell`、`CMP-harnesses`、`CMP-client-workspaces`、`CMP-instances` 等 | 待开始 | 实现任务拆分后补 |
-| T-0040-04 | verify | 三场景 | 待开始 | 实现完成后补 |
+| T-0040-01 | design | 无（跨组件交互与架构设计） | 已完成（2026-12-19 评审确认冻结） | `interaction-design.md`、`REQ-0040`、`REQ-0041`、`SCN-0028`–`SCN-0030`、组件规格、编排侧 UI 交接 |
+| T-0040-02 | design | 无（实现/验证设计） | 已完成（2026-12-20） | 本 brief、评审结论、后端 OpenAPI 的 `Workspace*` DTO 与 `API-41` |
+| T-0040-03 | change | `CMP-ui-shell` | 已完成（2026-12-20） | `assets/js/ui.js`；导航改为客户端节点 + live 工作区；旧 MOCK 工作区入口移除；SCN-0020 断言同步 |
+| T-0040-04 | change | `CMP-harnesses` | 已完成（2026-12-20） | `assets/js/pages/harnesses.js`、`assets/js/pages/harness-detail.js`、`pages/harnesses.html`、`pages/harness-detail.html`、`assets/js/api.js`（`API-41`）、`client-workspaces/data`（工作区只读列表）；SCN-0028 |
+| T-0040-05 | change | `CMP-client-workspaces` | 已完成（2026-12-20） | `assets/js/client-workspaces/*`、`assets/js/pages/client-workspaces.js`、`assets/js/pages/client-workspace-explorer.js`、两个页面 HTML；SCN-0029 |
+| T-0040-06 | change | `CMP-instances` | 已完成（2026-12-20，REQ-0041） | `assets/js/pages/instances.js` 发起运行工作区选择器；SCN-0030 |
+| T-0040-07 | change | `CMP-run-files` + `shared/file-preview` | 已完成（2026-12-20） | `assets/js/run/views/files.js`、`assets/js/shared/file-preview.js`、全局文件预览 CSS；SCN-0021 回归 |
+| T-0040-08 | verify | 新场景 + 回归 | 已完成（2026-12-20；真实 B1 写入走查待执行） | `tools/verify-client-workspaces.js`、`tools/verify-mock-pages.js`、`tools/verify-m1-scenarios.js`、`tools/verify-user-menu.js` |
 
 ## 装载清单（必读）
 
@@ -56,7 +60,7 @@ level: P1
 - `docs/design/components/harnesses/spec.md`
 - `docs/design/components/instances/spec.md`
 - `docs/design/components/run-files/spec.md`
-- `docs/design/components/client-workspaces/spec.md`（planned）
+- `docs/design/components/client-workspaces/spec.md`
 - `docs/design/components/ui-shell/spec.md`
 - 后端只读：`agent-flow-orchaster` 的 `docs/works/2026-12-17-client-workspace-management/ui-handoff.md`、`docs/design/components/http-gateway/spec.md` §5.10、`src/components/client-workspace/*`；`agent-flow-client` 的 `docs/design/contracts/client-workspace-files-v1.md`
 
@@ -73,7 +77,15 @@ level: P1
 - 节点详情工作区行只做「浏览」跳转；解除登记只在工作区注册页。
 - 节点详情编辑使用居中弹窗；发起运行在无本机历史时不自动用已登记工作区预填。
 
-## 实现阶段待定
+## 实现结果（2026-12-20）
 
-1. 文件查看视图是抽取为共享视图（运行文件与客户端目录浏览共用）还是在客户端工作区组件内实现一套；涉及 `CMP-run-files` 的回归范围。
-2. 实现任务如何按场景与组件拆分（当前仅完成交互设计冻结）。
+- 共享边界：`shared/file-preview.js` 承载运行文件与客户端目录浏览共用的文件头、Markdown/文本/二进制/截断渲染；运行文件的全窗口仍由弹层宿主切换，客户端目录浏览由页面宿主切换固定阅读层。`SCN-0021` 15/15 回归通过。
+- `npm run test:client-workspaces`：14/14（SCN-0028 5/5、SCN-0029 5/5、SCN-0030 4/4）。
+- `npm run test:scenarios`：106/106；`npm run test:mock-pages`：22/22；`npm run test:smoke`：16/16；`npm run test:observability`：15/15。
+- `tools/verify-user-menu.js`（本地应用 + 测试 fake B1/B3）：16 页 shell + 用户区交互 53/53。
+- `SCN-0024` 的图片发起 setup 补填必填工作区路径（该断言自默认路径取消后未同步），6/6 通过；未改变业务实现或断言目标。
+- 测试资源竞争下曾出现 SCN-0004 模态按钮点击超时；单场景与无并行全量重跑通过，最终 106/106。
+
+## 实现阶段待确认
+
+1. 真实 B1 环境写入走查：绑定/换绑/解绑、登记/解除、目录浏览、读文本、建目录、发起运行选择。自动化已用 fake B1/B3 覆盖同一契约；为避免改动真实数据，真实写入走查未在本轮执行。

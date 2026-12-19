@@ -41,7 +41,7 @@ updated: 2026-11-18
 - **根因（2026-10-29 查明）**：macOS 自带 `com.apple.tmp_cleaner`（`/usr/libexec/tmp_cleaner`，launchd 每天 0 点执行）会删除 `/tmp` 下 **atime/mtime/ctime 都超过 3 天**的文件，再删空的旧目录。它按文件删除、保留目录骨架，所以表现为「依赖目录还在、`require` 却报 MODULE_NOT_FOUND」。与重启无关（本次 `kern.boottime` 为 10 月 2 日）。**`/tmp` 只适合临时验证，不适合长期存放测试依赖**；历史路径 `/tmp/dsh`、`/tmp/afdev-deps`、`/tmp/pw` 均已废弃。
 - 版本配对由库内 `browsers.json` 决定：`playwright-core@1.49.1 → webkit revision 2104 / WebKit 18.2`；换库版本必须同时换对应浏览器构建。
 - 测试栈已无 jsdom：纯逻辑用 Node 自带 `node:test`，DOM/网络用 Playwright WebKit。
-- 场景测试脚本已入库：`tools/verify-user-menu.js`（SCN-0001，引擎层）、`tools/verify-m1-scenarios.js`（SCN-0004..0011 + SCN-0013..0017，Playwright，12 个执行场景、49 条用例；SCN-0013 已废弃挂起；原工作流列表/编辑器场景已归档，由 SCN-0018/0019 取代）；结构层 `tools/smoke-test.js`（Playwright 13 页）；真实 B1：`tools/verify-b1-pages.js` / `tools/verify-b1-writes.js`。历史脚本随工序归档在 `history/works/`，不再作现行入口。
+- 场景测试脚本已入库：`tools/verify-user-menu.js`（SCN-0001，引擎层）、`tools/verify-m1-scenarios.js`（Playwright；场景与用例数量见 `design/scenarios/_index.md`；SCN-0013 已废弃挂起；原工作流列表/编辑器场景已归档，由 SCN-0018/0019 取代）；客户端节点/工作区：`tools/verify-client-workspaces.js`（SCN-0028–0030）；结构层 `tools/smoke-test.js`（Playwright 16 页）；真实 B1：`tools/verify-b1-pages.js` / `tools/verify-b1-writes.js`。历史脚本随工序归档在 `history/works/`，不再作现行入口。
 
 ### 3.2 安装步骤（按顺序执行）
 
@@ -70,7 +70,7 @@ updated: 2026-11-18
    PLAYWRIGHT_MODULE=$HOME/.cache/playwright-libs/1.49.1/node_modules/playwright-core \
      BASE_URL=http://127.0.0.1:3000 node tools/verify-skill-page-engine.js
    ```
-5. 2026-10-29 实测：上述位置 + 命令下，SCN-0001 引擎 45/45、Skill 引擎 29/29 通过。
+5. 2026-10-29 实测：上述位置 + 命令下，SCN-0001 引擎 45/45、Skill 引擎 29/29 通过。2026-12-20 复跑 SCN-0001：16 页 shell + 用户区交互 53/53（本地应用 + 测试 fake B1/B3 后端），Skill 引擎未重跑。
 
 ### 3.3 能做什么、不能做什么
 

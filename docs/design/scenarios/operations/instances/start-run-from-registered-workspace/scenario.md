@@ -1,16 +1,16 @@
 ---
 layer: design
 module: instances
-status: designed
+status: verified
 flow: instances
 scenario: SCN-0030
 execution: playwright
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # SCN-0030 发起运行选择已登记工作区
 
-> 状态：designed（2026-12-19 交互设计冻结）。实现前按 `works/2026-12-19-client-workspaces/interaction-design.md` 与 P1 任务拆分执行。
+> 状态：verified（2026-12-20）。交互设计见 `works/2026-12-19-client-workspaces/interaction-design.md`。
 
 ## 入口
 
@@ -35,11 +35,11 @@ updated: 2026-12-19
 
 ## 测试
 
-执行层：Playwright WebKit（待新建 `tools/verify-client-workspaces.js` 与 B1 测试替身）。当前为 draft，尚未执行。
+执行层：Playwright WebKit + fake B1/B3 测试替身；`node tools/verify-client-workspaces.js SCN-0030`。最近一次执行：2026-12-20，4/4 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
-| SCN-0030-T1 | 正 | 选择已绑定 Harness 后，路径选择器出现该 `clientId` 的已登记工作区；点选一条后输入框填入其 `path`，提交体中的 `workspacePath` 等于该路径 | 待新建 |
-| SCN-0030-T2 | 正 | 选择器同时展示已登记工作区与本机最近路径；删除历史只影响历史；仍可手输绝对路径并提交；切换 Harness 后列表与历史按新 `clientId` 隔离 | 待新建 |
-| SCN-0030-T3 | 正 | 提交未登记的路径不被写入工作区注册表；成功后只在对应 `clientId` 的本机历史中置顶记录，既有历史键行为不变 | 待新建 |
-| SCN-0030-T4 | 反 | `API-63` 失败时选择器显示错误与重试，手输、历史与提交仍可用；无已登记工作区时显示空态与管理工作区入口；无可用 Harness 时提交不可用 | 待新建 |
+| SCN-0030-T1 | 正 | 选择已绑定 Harness 后，路径选择器出现该 `clientId` 的已登记工作区；点选一条后输入框填入其 `path`，提交体中的 `workspacePath` 等于该路径 | `tools/verify-client-workspaces.js#scn0030T1` |
+| SCN-0030-T2 | 正 | 选择器同时展示已登记工作区与本机最近路径；删除历史只影响历史；仍可手输绝对路径；切换 Harness 后列表与历史按新 `clientId` 隔离 | `tools/verify-client-workspaces.js#scn0030T2` |
+| SCN-0030-T3 | 正 | 提交未登记的路径不被写入工作区注册表；成功后只在对应 `clientId` 的本机历史中置顶记录，既有历史键行为不变 | `tools/verify-client-workspaces.js#scn0030T3` |
+| SCN-0030-T4 | 反 | `API-63` 失败时选择器显示错误与重试，本机历史与手输仍可用且可提交；无已登记工作区时显示空态与管理工作区入口；无可用 Harness 时提交不可用 | `tools/verify-client-workspaces.js#scn0030T4` |

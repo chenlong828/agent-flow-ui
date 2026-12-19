@@ -1,16 +1,16 @@
 ---
 layer: design
 module: harnesses
-status: designed
+status: verified
 flow: harness-pool
 scenario: SCN-0028
 execution: playwright
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # SCN-0028 客户端节点独立详情与 client 绑定
 
-> 状态：designed（2026-12-19 交互设计冻结）。实现前按 `works/2026-12-19-client-workspaces/interaction-design.md` 与 P1 任务拆分执行。
+> 状态：verified（2026-12-20）。交互设计见 `works/2026-12-19-client-workspaces/interaction-design.md`。
 
 ## 入口
 
@@ -36,12 +36,12 @@ updated: 2026-12-19
 
 ## 测试
 
-执行层：Playwright WebKit（待新建 `tools/verify-client-workspaces.js` 与 B1 测试替身）。当前为 draft，尚未执行。
+执行层：Playwright WebKit + fake B1 测试替身；`node tools/verify-client-workspaces.js SCN-0028`。最近一次执行：2026-12-20，5/5 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
-| SCN-0028-T1 | 正 | 从节点列表进入独立详情页，页面不出现详情抽屉；展示节点信息、client 绑定状态与工作区区块；工作区行可进入目录浏览，`管理工作区` 带当前 client 跳到注册页 | 待新建 |
-| SCN-0028-T2 | 正 | 未绑定节点显示「绑定 client」；填写 `clientId` 与凭据后绑定成功，显示 `clientId`、凭据不显示明文，并按新 client 加载工作区 | 待新建 |
-| SCN-0028-T3 | 正 | 已绑定节点显示换绑/解绑；解绑确认后工作区区块切到未绑定态；再次绑定同一 client 后原有工作区记录重新列出 | 待新建 |
-| SCN-0028-T4 | 反 | 缺少凭据或绑定冲突时弹窗保留、显示对应字段错误且不泄漏凭据；`API-63` 失败时只在工作区块显示错误与重试，节点其余信息仍可用 | 待新建 |
-| SCN-0028-T5 | 反 | 删除节点确认与解绑确认都提示「工作区记录不会删除」；删除后不出现「已解绑但工作区仍挂在当前节点」的假象 | 待新建 |
+| SCN-0028-T1 | 正 | 从节点列表进入独立详情页，页面不出现详情抽屉；展示节点信息、client 绑定状态与工作区区块；工作区行可进入目录浏览，`管理工作区` 带当前 client 跳到注册页 | `tools/verify-client-workspaces.js#scn0028T1` |
+| SCN-0028-T2 | 正 | 未绑定节点显示「绑定 client」；填写 `clientId` 与凭据后绑定成功，显示 `clientId`、凭据不显示明文，并按新 client 加载工作区 | `tools/verify-client-workspaces.js#scn0028T2` |
+| SCN-0028-T3 | 正 | 已绑定节点显示换绑/解绑；换绑弹窗预填 clientId、不预填凭据；解绑确认后工作区区块切到未绑定态；再次绑定同一 client 后原有工作区记录重新列出 | `tools/verify-client-workspaces.js#scn0028T3` |
+| SCN-0028-T4 | 反 | 缺少凭据或绑定冲突时弹窗保留、显示错误且不泄漏凭据；`API-63` 失败时只在工作区块显示错误与重试，节点其余信息仍可用 | `tools/verify-client-workspaces.js#scn0028T4` |
+| SCN-0028-T5 | 正 | 删除节点与解绑确认都提示「工作区记录不会删除」；取消不改变页面；确认删除后节点被移除而工作区记录仍保留 | `tools/verify-client-workspaces.js#scn0028T5` |

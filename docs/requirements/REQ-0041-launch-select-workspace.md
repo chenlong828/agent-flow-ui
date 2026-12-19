@@ -1,7 +1,7 @@
 ---
 layer: requirements
 module: instances
-status: accepted
+status: delivered
 updated: 2026-12-19
 req: REQ-0041
 ---
@@ -18,4 +18,4 @@ req: REQ-0041
 | 约束 | 只读当前选中 Harness 对应 `clientId` 的 `GET /api/v1/clients/{clientId}/workspaces`；该接口失败时不得阻塞手输和本机历史；切换 Harness 时重新读取，不能混用上一个 client 的工作区；已登记工作区只填入路径，不改变已登记记录的归属；列表加载不依赖 client 在线；不新增运行时依赖。 |
 | 影响场景 | `SCN-0030`（发起运行选择已登记工作区） |
 | 澄清记录 | 2026-12-19 用户确认：本轮把「从已登记工作区选择」纳入设计范围；保留手输与最近路径历史，不强制必须登记。初始交互方案见 [`interaction-design.md`](../works/2026-12-19-client-workspaces/interaction-design.md)，已于 2026-12-19 完成交互评审并确认冻结。 |
-| 状态 | `accepted`（2026-12-19 交互设计评审确认并冻结） |
+| 状态 | `delivered`（2026-12-20；`SCN-0030` verified 4/4；交互设计 2026-12-19 冻结） |

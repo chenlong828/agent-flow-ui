@@ -61,7 +61,7 @@ updated: 2026-12-11
 
 ## 测试
 
-执行层：Playwright WebKit + 本地静态 HTTP + fake B1 文件/会话/专家/提示词夹具 + `window.EventSource` 替身（记录实例、close 与事件注入）；真实 run 走 `debug-runbook.md`。可执行：`node tools/verify-node-observability.js`。最近一次执行：2026-12-11，15/15 通过。
+执行层：Playwright WebKit + 本地静态 HTTP + fake B1 文件/会话/专家/提示词夹具 + `window.EventSource` 替身（记录实例、close 与事件注入）；真实 run 走 `debug-runbook.md`。可执行：`node tools/verify-node-observability.js`。最近一次执行：2026-12-20 随全量场景复跑，15/15 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|

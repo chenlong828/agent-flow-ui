@@ -21,7 +21,7 @@ node server.js
 - 路径：`/api/v1/*`、`/healthz`
 - 配置：`API_BASE`（默认 `http://127.0.0.1:3100`）、`BFF_TIMEOUT_MS`（默认 10000）、`BFF_MAX_BODY`（默认 1 MiB）
 - 单独运行：`PORT=3001 node bff/standalone.js`
-- 当前状态：BFF 已就绪（`npm run test:bff` 16/16，含 SSE/raw 流式）；Harness / Tool / Skill / Expert 四页及 Skill 专门页已直接消费 B1 DTO（读写 + `If-Match`）；工作流列表/编辑器经 `workflow/data` 消费 B3（`layout/viewport` 透传）；其余 4 页继续 MOCK（效能看板、工作区两页、个人 Key 管理），自 2026-11-12 起默认关闭（导航隐藏 + 直达占位页），地址带 `?demo=1` 恢复（`REQ-0018`）。
+- 当前状态：BFF 已就绪（`npm run test:bff` 16/16，含 SSE/raw 流式）；Harness / Tool / Skill / Expert 四页及 Skill 专门页已直接消费 B1 DTO（读写 + `If-Match`）；工作流列表/编辑器经 `workflow/data` 消费 B3（`layout/viewport` 透传）；客户端节点详情、工作区注册与目录浏览页消费 B1 `API-41`、`API-63`–`API-68`；运行两页消费 B4。旧的 4 个 MOCK 页面（效能看板、旧工作区两页、个人 Key 管理）仍默认关闭（导航隐藏 + 直达占位页），地址带 `?demo=1` 恢复（`REQ-0018`）；旧工作区 MOCK 导航入口已由 live 工作区替代（`REQ-0040`）。
 
 ## 目录结构
 
@@ -37,10 +37,12 @@ node server.js
 │     │                   空态/表格/搜索框/字段/kv/Tabs/统计卡、Toast、状态标签、图标
 │     ├─ mock-data.js     window.MOCK 全量模拟数据（效能看板/工作区/Key 三组页面的数据契约，默认关闭）
 │     ├─ api.js           B1 客户端：传输、If-Match、错误解析；不映射 DTO
+│     ├─ client-workspaces/  客户端工作区数据、路径校验、目录浏览视图
+│     ├─ shared/          HTTP、Markdown、画布几何、文件预览（file-preview）等共享模块
 │     └─ pages/           每个页面的逻辑 JS（node --check 可校验）
-│                         └─ workspace-common.js  工作区列表/详情共用模块（window.WSC）
+│                         └─ workspace-common.js  旧工作区列表/详情共用模块（window.WSC）
 ├─ pages/                 页面 HTML（每页一个文件，私有样式内联 <style>）
-├─ tools/                 check-docs / gen-scenario-index / smoke-test / verify-m1-scenarios / verify-user-menu
+├─ tools/                 check-docs / gen-scenario-index / smoke-test / verify-m1-scenarios / verify-client-workspaces / verify-user-menu
 ├─ docs/                  五态文档：需求 / 计划 / 现行设计 / 工序 / 历史（入口 docs/README.md）
 └─ reference/             原始参考资料 workflow_concept.pptx
 ```
@@ -53,16 +55,17 @@ node server.js
 | 工作流编辑器 | pages/workflow-editor.html | docs/design/components/workflow-editor/spec.md |
 | Skill 库 | pages/skills.html | docs/design/components/skills/spec.md |
 | 专家管理 | pages/experts.html | docs/design/components/experts/spec.md |
-| Harness 管理 | pages/harnesses.html | docs/design/components/harnesses/spec.md |
+| 客户端节点 / 详情 | pages/harnesses.html · pages/harness-detail.html | docs/design/components/harnesses/spec.md |
 | 工具与集成 | pages/tools.html | docs/design/components/tools/spec.md |
 | 运行实例 / 详情 | pages/instances.html · pages/instance-detail.html | docs/design/components/instances/spec.md |
 | 效能看板 | pages/analytics.html | docs/design/components/analytics/spec.md |
-| 工作区 / 详情 | pages/workspaces.html · pages/workspace-detail.html | docs/design/components/workspaces/spec.md |
+| 工作区 / 目录浏览 | pages/client-workspaces.html · pages/client-workspace-explorer.html | docs/design/components/client-workspaces/spec.md |
+| 旧工作区配置 / 详情（MOCK，隐藏） | pages/workspaces.html · pages/workspace-detail.html | docs/design/components/workspaces/spec.md |
 | 个人 Key 管理 | pages/keys.html | docs/design/components/keys/spec.md |
 
 ## 原型说明
 
-- B1 五类页面（四类资产 + Skill 专门页）的目标数据源是 `http://127.0.0.1:3100`，经 `CMP-bff` 同源访问；工作流两页的目标数据源是 B3 `http://127.0.0.1:3100` 的 `/api/v1/workflows*`，经 `workflow/data` 访问；以上 live-only 页面后端不可用即报错，不回落 MOCK。效能看板、工作区列表/详情、个人 Key 管理四页仍来自 `assets/js/mock-data.js`（内存态，刷新即复位）；这四页默认关闭，直达显示占位页，`?demo=1` 恢复（开关只在本标签页有效，`?demo=0` 退出）。
+- B1 资产四页、Skill 专门页以及客户端节点详情与工作区两页的目标数据源是 `http://127.0.0.1:3100`，经 `CMP-bff` 同源访问；工作流两页的目标数据源是 B3 `http://127.0.0.1:3100` 的 `/api/v1/workflows*`，经 `workflow/data` 访问；以上 live-only 页面后端不可用即报错，不回落 MOCK。运行两页消费 B4。效能看板、旧工作区列表/详情、个人 Key 管理四个旧 MOCK 页仍来自 `assets/js/mock-data.js`（内存态，刷新即复位）；这四页默认关闭，直达显示占位页，`?demo=1` 恢复（开关只在本标签页有效，`?demo=0` 退出）。
 - 页面 JS 一律调用 `DF.*` 公共组件拼装 UI；组件地图、依赖方向与数据所有权见 `docs/design/architecture.md`，每个组件的契约见对应规格的 `## 0 模块卡`。
-- 门禁：`npm test`（语法 + oxlint 风格 + 五态文档 + 场景索引 + 依赖 + 架构 + 场景追溯 + BFF 单测 + Playwright 业务场景）；风格：`npm run check:style`（阈值与存量覆盖见 `.oxlintrc.json`）；`npm run test:gate` 为不含浏览器的快速门禁；BFF 单测：`npm run test:bff`；冒烟：`npm run test:smoke`（Playwright 13 页）；MOCK 页关闭与演示模式：`npm run test:mock-pages`（SCN-0020）；业务场景：`npm run test:scenarios`（Playwright；场景/用例统计与分层见 `docs/design/scenarios/_index.md`，外部执行层为 SCN-0001 引擎、SCN-0012 BFF/真实 B1、SCN-0018/0019 工作流 fake B3）；运行节点观测：`npm run test:observability`（SCN-0021）；工作流：`npm run test:workflow`；真实 B1：`npm run test:b1-pages` / `npm run test:b1-writes`（需 BFF 与 B1 已启动；写验证会写删真实测试数据）；引擎：`npm run test:engine`（需 Playwright WebKit 与运行中的 `:3000`）。安装与命令见 `docs/design/dev-environment.md`。
-- 文档入口与阅读顺序见 `docs/README.md`；M1 的 10 个页面组件已完成追溯与场景验证（工作流旧场景已归档，由 `REQ-0016/0017` / `SCN-0018/0019` 取代）；B1 接入见 `REQ-0012` / `SCN-0012` / `CMP-bff`，Skill 专门页见 `REQ-0014` / `SCN-0014` / `SCN-0015`，工作流 live 见 `REQ-0016` / `REQ-0017`，运行节点文件/执行会话见 `REQ-0022` / `SCN-0021`，执行会话概览与筛选见 `REQ-0023`，执行中确认点见 `REQ-0026` / `SCN-0022`，资产删除后的运行快照见 `REQ-0027` / `SCN-0004`，均已 `delivered`。
+- 门禁：`npm test`（语法 + oxlint 风格 + 五态文档 + 场景索引 + 依赖 + 架构 + 场景追溯 + BFF 单测 + Playwright 业务场景）；风格：`npm run check:style`（阈值与存量覆盖见 `.oxlintrc.json`）；`npm run test:gate` 为不含浏览器的快速门禁；BFF 单测：`npm run test:bff`；冒烟：`npm run test:smoke`（Playwright 16 页）；MOCK 页关闭与演示模式：`npm run test:mock-pages`（SCN-0020）；客户端节点/工作区场景：`npm run test:client-workspaces`（SCN-0028–0030）；业务场景：`npm run test:scenarios`（Playwright；场景/用例统计与分层见 `docs/design/scenarios/_index.md`，外部执行层为 SCN-0001 引擎、SCN-0012 BFF/真实 B1、SCN-0018/0019 工作流 fake B3）；运行节点观测：`npm run test:observability`（SCN-0021）；工作流：`npm run test:workflow`；真实 B1：`npm run test:b1-pages` / `npm run test:b1-writes`（需 BFF 与 B1 已启动；写验证会写删真实测试数据）；引擎：`npm run test:engine`（需 Playwright WebKit 与运行中的 `:3000`）。安装与命令见 `docs/design/dev-environment.md`。
+- 文档入口与阅读顺序见 `docs/README.md`；M1 的 10 个页面组件已完成追溯与场景验证（工作流旧场景已归档，由 `REQ-0016/0017` / `SCN-0018/0019` 取代）；B1 接入见 `REQ-0012` / `SCN-0012` / `CMP-bff`，Skill 专门页见 `REQ-0014` / `SCN-0014` / `SCN-0015`，工作流 live 见 `REQ-0016` / `REQ-0017`，运行节点文件/执行会话见 `REQ-0022` / `SCN-0021`，执行会话概览与筛选见 `REQ-0023`，执行中确认点见 `REQ-0026` / `SCN-0022`，资产删除后的运行快照见 `REQ-0027` / `SCN-0004`，客户端节点与工作区见 `REQ-0040` / `REQ-0041` / `SCN-0028`–`SCN-0030`，均已 `delivered`。
