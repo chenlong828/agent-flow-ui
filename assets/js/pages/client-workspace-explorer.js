@@ -278,7 +278,7 @@ function updateClientMeta() {
   if (!meta) return;
   const c = state.client;
   if (!c) { meta.innerHTML = ''; return; }
-  meta.innerHTML = DF.tag(healthText(c), healthColor(c)) + ' <span class="mono">client ' + esc(c.clientId) + '</span>';
+  meta.innerHTML = DF.tag(healthText(c), healthColor(c)) + ' <span class="mono">clientId ' + esc(c.clientId) + '</span>';
 }
 function updateButtons() {
   const active = !!state.clientId;

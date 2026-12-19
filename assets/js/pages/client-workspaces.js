@@ -90,7 +90,7 @@ function clientHeadHtml() {
   return '<div class="cws-client-head">' +
     '<span class="cws-client-name">' + esc(c.name) + '</span>' +
     DF.tag(healthText(c), healthColor(c)) +
-    '<span class="mono" style="font-size:12px">client ' + esc(c.clientId) + '</span>' +
+    '<span class="mono" style="font-size:12px">clientId ' + esc(c.clientId) + '</span>' +
     '<span class="cws-count">' + esc(count) + '</span>' +
     '<span class="sp"></span>' +
     '<a class="btn sm" href="' + esc(explorerHref(c.clientId, '')) + '">浏览该节点目录</a>' +

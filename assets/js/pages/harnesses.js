@@ -144,7 +144,7 @@ import { API } from '../api.js';
         '<td><span class="rowlink" data-act="detail" data-id="' + DF.esc(h.id) + '" title="查看详情">' +
         DF.dot(dotColor(h)) + DF.esc(h.name) + '</span>' +
         '<div class="ha-client">' + (h.clientId
-          ? 'client ' + DF.esc(h.clientId)
+          ? 'clientId ' + DF.esc(h.clientId)
           : '<span class="sub">未绑定 client</span>') + '</div></td>' +
         '<td class="ha-type">' + DF.icon('server', 14) + ' ' + DF.esc(label(KIND_TXT, h.kind)) + '</td>' +
         '<td class="mono">' + DF.esc(h.address) + '</td>' +

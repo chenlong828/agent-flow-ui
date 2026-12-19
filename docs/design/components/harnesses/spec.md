@@ -20,7 +20,7 @@ updated: 2026-12-20
 - 单元 / 层：组件 / L2 页面组件（列表 + 节点详情两个页面入口）
 - 业务价值：为平台运维者提供执行设施的注册、健康与配额管理，以及执行节点（client）的绑定和本节点工作区入口；没有它，节点无法登记，工作区也没有客户机归属与入口。
 - 负责 / 不负责：负责 Harness 列表（统计卡、表格、client 归属提示）、独立节点详情页、client 绑定/换绑/解绑、本节点已登记工作区列表与跳转、注册弹窗、编辑弹窗、启停与删除；不负责节点图的 Harness 选择与标签匹配（`CMP-workflow-editor`）、运行调度（`CMP-instances`）、工作区登记与文件浏览的具体页面（`CMP-client-workspaces`）、工具绑定（`CMP-tools`）、密钥绑定（`CMP-keys`）、外壳与公共组件（`CMP-ui-shell`）。
-- 内部逻辑：在线=`enabled && health==='online'`、离线=`health==='offline'`、停用=`!enabled`；列表名称下显示 `client clientId` 或「未绑定 client」；详情异步加载 `GET /harnesses/{id}` 后展示节点信息；已绑定 client 时读取 `API-63` 展示本节点工作区，未绑定则不请求；`API-63` 失败只影响工作区块；绑定/换绑调用 `API-41`（`clientId + token`），解绑用 `clientId:null`；凭据只作为密码输入提交，不在页面回显；换绑弹窗预填 `clientId`、不预填凭据；编辑使用居中弹窗，更新不提交 `enabled`，启停单独走 `PATCH /enabled`，删除后回列表；工作区块「管理工作区」带 `clientId` 跳到工作区注册页，行「浏览」跳到目录浏览页；解绑/删除确认提示工作区记录不会删除。
+- 内部逻辑：在线=`enabled && health==='online'`、离线=`health==='offline'`、停用=`!enabled`；列表名称下显示 `clientId <值>` 或「未绑定 client」；详情异步加载 `GET /harnesses/{id}` 后展示节点信息；已绑定 client 时读取 `API-63` 展示本节点工作区，未绑定则不请求；`API-63` 失败只影响工作区块；绑定/换绑调用 `API-41`（`clientId + token`），解绑用 `clientId:null`；凭据只作为密码输入提交，不在页面回显；换绑弹窗预填 `clientId`、不预填凭据；编辑使用居中弹窗，更新不提交 `enabled`，启停单独走 `PATCH /enabled`，删除后回列表；工作区块「管理工作区」带 `clientId` 跳到工作区注册页，行「浏览」跳到目录浏览页；解绑/删除确认提示工作区记录不会删除。
 - 数据所有权：页面状态直接保存 B1 `HarnessListItem` / `HarnessDetail` DTO；列表 `GET /harnesses`、详情 `GET /harnesses/{id}`、创建 `POST`、更新 `PUT`、启停 `PATCH /enabled`、绑定/解绑 `PATCH /client`（`API-41`）、删除 `DELETE` 均经 `API`；工作区列表经 `client-workspaces/data` 读取 `API-63`，只读展示、不写工作区记录；不读 `MOCK`，不建第二套视图模型，不写 localStorage。`If-Match` 由 API 层从 revision 派生。
 - 公开契约：入口 `pages/harnesses.html`、`pages/harness-detail.html?id=<harnessId>`；操作 `CMP-harnesses#list`、`#register`、`#detail`、`#edit`、`#bind-client`、`#unbind-client`、`#workspaces`、`#toggle`、`#delete`；不变量 ①详情不得再使用右侧抽屉；②统计卡与表格行同源：在线=`enabled && health==='online'`，离线=`health==='offline'`，停用=`!enabled`，总数取 `page.total`；③创建必填 `name/kind/address/accessMode/concurrencyMax/queuePolicy`，并发上限为正整数；④更新 `PUT` 全量字段但不提交 `enabled`，绑定的 `clientId`/`clientToken` 只经 `API-41` 修改；⑤凭据不回显；⑥工作区记录不随解绑/删除删除；⑦工作区请求失败不拖垮节点详情；⑧删除被引用设施由 B1 返回 409 并提示。
 - 依赖：`DF`（`renderShell`、`modal`、`table/empty/statRow/statCard`、`tag/dot/icon/esc`、`relTime`、`toast`）、`API`、`client-workspaces/data`（只读工作区列表）；不依赖 `MOCK` 或其他页面组件。
@@ -40,7 +40,7 @@ updated: 2026-12-20
 ## 2 列表页
 
 - 统计卡：总数/在线/离线/停用，由 DTO 的 `enabled` 与 `health` 计算。
-- 表格名称列：状态点 + Harness 名称；下方显示 `client clientId` 或「未绑定 client」。
+- 表格名称列：状态点 + Harness 名称；下方显示 `clientId <值>` 或「未绑定 client」。
 - 表格其余列：类型、接入地址、接入方式、能力标签、健康、最近心跳、并发上限、操作（详情/编辑/启用或停用/删除）。
 - 点击名称或「详情」跳到独立详情页；「编辑」打开居中弹窗；注册弹窗保留「注册 Harness」。
 

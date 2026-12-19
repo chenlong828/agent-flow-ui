@@ -110,7 +110,7 @@ function topHtml() {
     DF.tag(label(HEALTH_TXT, n.health), healthColor(n)) +
     DF.tag(n.enabled ? '启用' : '已停用', n.enabled ? 'green' : 'gray') +
     '<span class="sp"></span>' +
-    '<span class="hd-client">' + (n.clientId ? 'client ' + esc(n.clientId) : '未绑定 client') + '</span>' +
+    '<span class="hd-client">' + (n.clientId ? 'clientId ' + esc(n.clientId) : '未绑定 client') + '</span>' +
     '</div>';
 }
 
