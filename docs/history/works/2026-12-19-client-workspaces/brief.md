@@ -1,7 +1,7 @@
 ---
-layer: works
+layer: history
 module: global
-status: active
+status: frozen
 updated: 2026-12-20
 procedure: 2026-12-19-client-workspaces
 level: P1
@@ -16,7 +16,7 @@ level: P1
 
 前置：后端已交付 `API-41`（绑定 client）、`API-63`–`API-68`（工作区登记、目录浏览、读文本、建一级目录）；client 已实现 `workspace-files` 文件面。本工序只改 `agent-flow-ui`，不再改后端与 client。
 
-交互设计已于 2026-12-19 评审确认并冻结；本工序已完成实现与自动化验证，待真实 B1 数据写入走查后收口。
+交互设计已于 2026-12-19 评审确认并冻结；本工序已完成实现、自动化验证与真实 dev 环境走查，测试数据已清理，现已归档。
 
 ## 背景
 
@@ -47,13 +47,13 @@ level: P1
 | T-0040-05 | change | `CMP-client-workspaces` | 已完成（2026-12-20） | `assets/js/client-workspaces/*`、`assets/js/pages/client-workspaces.js`、`assets/js/pages/client-workspace-explorer.js`、两个页面 HTML；SCN-0029 |
 | T-0040-06 | change | `CMP-instances` | 已完成（2026-12-20，REQ-0041） | `assets/js/pages/instances.js` 发起运行工作区选择器；SCN-0030 |
 | T-0040-07 | change | `CMP-run-files` + `shared/file-preview` | 已完成（2026-12-20） | `assets/js/run/views/files.js`、`assets/js/shared/file-preview.js`、全局文件预览 CSS；SCN-0021 回归 |
-| T-0040-08 | verify | 新场景 + 回归 | 已完成（2026-12-20；真实 B1 写入走查待执行） | `tools/verify-client-workspaces.js`、`tools/verify-mock-pages.js`、`tools/verify-m1-scenarios.js`、`tools/verify-user-menu.js` |
+| T-0040-08 | verify | 新场景 + 回归 | 已完成（2026-12-20；真实 dev 环境写入走查通过并清理） | `tools/verify-client-workspaces.js`、`tools/verify-mock-pages.js`、`tools/verify-m1-scenarios.js`、`tools/verify-user-menu.js` |
 
 ## 装载清单（必读）
 
 - `docs/requirements/REQ-0040-client-node-workspaces.md`
 - `docs/requirements/REQ-0041-launch-select-workspace.md`
-- `docs/works/2026-12-19-client-workspaces/interaction-design.md`
+- `docs/history/works/2026-12-19-client-workspaces/interaction-design.md`
 - `docs/design/scenarios/assets/harness-pool/inspect-client-node/scenario.md`
 - `docs/design/scenarios/workspace/client-workspace/manage-client-workspaces/scenario.md`
 - `docs/design/scenarios/operations/instances/start-run-from-registered-workspace/scenario.md`
@@ -85,7 +85,11 @@ level: P1
 - `tools/verify-user-menu.js`（本地应用 + 测试 fake B1/B3）：16 页 shell + 用户区交互 53/53。
 - `SCN-0024` 的图片发起 setup 补填必填工作区路径（该断言自默认路径取消后未同步），6/6 通过；未改变业务实现或断言目标。
 - 测试资源竞争下曾出现 SCN-0004 模态按钮点击超时；单场景与无并行全量重跑通过，最终 106/106。
+- 真实 dev 环境走查（2026-12-20）：临时 Harness 绑定/换绑/解绑/删除；真实 client 临时目录新建、Markdown 阅读、全屏阅读、一级子目录、登记/浏览/解除；真实发起运行选择器读取并选中临时登记路径。临时数据均已清理，原 `chenlong-mac-01` 绑定未改动。
 
-## 实现阶段待确认
+## 真实 dev 环境走查（2026-12-20，已完成）
 
-1. 真实 B1 环境写入走查：绑定/换绑/解绑、登记/解除、目录浏览、读文本、建目录、发起运行选择。自动化已用 fake B1/B3 覆盖同一契约；为避免改动真实数据，真实写入走查未在本轮执行。
+1. 临时 Harness：真实 UI 注册 → 绑定 client A → 换绑 client B → 解绑 → 删除；凭据不回显，换绑弹窗预填 id、不预填凭据。临时记录已删除。
+2. 真实 client `chenlong-mac-01`：真实 UI 在 `/tmp` 新建临时目录、读取 Markdown、进入/退出全屏、新建一级子目录、登记为临时工作区、从注册页进入浏览、解除登记；临时工作区与目录已清理。当前 dev 仅保留原 Harness `chenlong-mac-01`，工作区 0 条。
+3. 真实发起运行选择器：通过 UI 临时登记 `/tmp`，真实发起运行弹窗的「已登记工作区」读到并选中；取消弹窗不提交，运行总数不变；已解除登记。真实运行提交的开销与副作用不在本轮展开，提交体与 `workspacePath` 由 SCN-0030 场景守。
+4. 清理：临时 Harness、临时 clientId/token、临时工作区记录、临时目录与测试运行均未保留；原 Harness 绑定未改动。

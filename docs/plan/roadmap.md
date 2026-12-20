@@ -41,6 +41,7 @@ updated: 2026-12-19
 | M28 | 运行节点专家/最初请求/提示词可见性与观测密度：专家 Tab + Skill 只读叠层、`intentMarkdown`、历次提示词调试、文件绝对路径、会话概览紧凑化 | 已完成（2026-12-11；SCN-0021 13/13、`tests/shared` 6/6、style/docs 门禁通过） | `REQ-0037` / `SCN-0021` / `history/works/2026-12-11-run-node-expert-request/` |
 | M29 | 运行任务文件全窗口阅读：节点文件 Tab 与页头任务文件共用，100% 视口、列表可折叠、Esc 只退阅读层 | 已完成（2026-12-11；SCN-0021 15/15） | `REQ-0038` / `SCN-0021` / `history/works/2026-12-11-run-file-reader/` |
 | M30 | 运行列表提交内容摘要与两行条目：消费 `RunSummary.intentPreview`，首行摘要、次行元信息与操作；操作按钮换行不裁切，全选移入工具条 | 已完成（2026-12-19；SCN-0004 26/26、真实 dev 列表走查通过） | `REQ-0039` / `SCN-0004` / `history/works/2026-12-18-run-list-intent-preview/` |
+| M31 | 客户端节点绑定与工作区管理：节点独立详情、client 绑定、live 工作区注册与目录浏览、发起运行已登记工作区选择 | 已完成（2026-12-20；SCN-0028 5/5、SCN-0029 5/5、SCN-0030 4/4、`npm test` 通过；真实 dev 环境走查通过并清理） | `REQ-0040` / `REQ-0041` / `SCN-0028`–`SCN-0030` / `history/works/2026-12-19-client-workspaces/` |
 
 > **M1 追溯与验收（2026-10-23 用户要求）**：10 个页面组件已补 `REQ-0002..0011` + M1 场景，组件 frontmatter 反查、`check-docs` 强制。`tools/verify-m1-scenarios.js` 覆盖 10 场景 × 3 正 1 反，40/40 通过；SCN 转 `verified`、REQ 转 `delivered`，R7/R10 关闭。详见 `history/works/2026-10-23-m1-scenario-verification/result.md`。
 
@@ -64,4 +65,3 @@ updated: 2026-12-19
 - `works/2026-10-27-skill-package`：Skill 包形态重构（`REQ-0015`；对齐 B1 v1 契约，施工中）。
 - `works/2026-10-30-workflow-ui`：工作流两页同源接入（`REQ-0016` / `REQ-0017`；实现、fake + 真实写路径与文档已收口，存量测试数据清理待确认）。
 - `works/2026-11-12-list-pagination-proposal`：列表分页统一提案（旁路，待裁；无代码改动，裁定后转 REQ/SCN）。
-- `works/2026-12-19-client-workspaces`：客户端节点绑定与工作区管理（`REQ-0040` / `REQ-0041`；交互设计 2026-12-19 冻结；实现与自动化验证已完成 2026-12-20，待真实 B1 写入走查后收口）。

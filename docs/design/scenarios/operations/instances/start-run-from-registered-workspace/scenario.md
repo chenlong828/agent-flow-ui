@@ -10,7 +10,7 @@ updated: 2026-12-20
 
 # SCN-0030 发起运行选择已登记工作区
 
-> 状态：verified（2026-12-20）。交互设计见 `works/2026-12-19-client-workspaces/interaction-design.md`。
+> 状态：verified（2026-12-20）。历史工序与交互设计见 `history/works/2026-12-19-client-workspaces/interaction-design.md`。
 
 ## 入口
 

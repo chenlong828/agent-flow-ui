@@ -1,8 +1,8 @@
 ---
-layer: works
+layer: history
 module: global
-status: active
-updated: 2026-12-19
+status: frozen
+updated: 2026-12-20
 ---
 
 # 交互设计评审稿：客户端节点绑定与工作区管理

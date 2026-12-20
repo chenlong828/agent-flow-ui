@@ -10,7 +10,7 @@ updated: 2026-12-20
 
 # SCN-0029 客户端工作区注册、目录浏览与文件查看
 
-> 状态：verified（2026-12-20）。交互设计见 `works/2026-12-19-client-workspaces/interaction-design.md`。
+> 状态：verified（2026-12-20）。历史工序与交互设计见 `history/works/2026-12-19-client-workspaces/interaction-design.md`。
 
 ## 入口
 
