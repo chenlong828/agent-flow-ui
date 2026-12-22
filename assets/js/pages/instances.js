@@ -31,7 +31,7 @@ const workflows = createWorkflowData();
 
 const TABS = ['全部', '进行中', '等待人工确认', '等待继续', '已结束'];
 const TAB_STATE = {
-  进行中: ['created', 'running'],
+  进行中: ['created', 'queued', 'running'],
   等待人工确认: ['waiting_confirm'],
   等待继续: ['waiting_resume'],
   已结束: ['done']
@@ -361,7 +361,7 @@ function hideSelected() {
 function stopRun(id) {
   DF.modal.confirm({
     title: '终止运行',
-    html: '终止后<b>正在执行的节点将被取消</b>，运行进入「已终止」终态，不可恢复。',
+    html: '只结束本次运行；如当前有执行中的节点会被取消；<b>不会影响同工作区其他运行</b>。',
     danger: true,
     okText: '终止'
   }).then(function (ok) {
@@ -686,7 +686,7 @@ async function submitLaunch(body, close, harnesses) {
     launchPrefs.rememberWorkflow(wfId);
     launchPrefs.saveIntent(intentMarkdown, rememberIntent);
     closeRunModal(close);
-    DF.toast('已发起运行 ' + shortId(result.runId), 'ok');
+    DF.toast('已提交运行；工作区忙时会自动排队', 'ok');
     state.now = Date.now();
     setTimeout(function () { location.href = 'instance-detail.html?id=' + encodeURIComponent(result.runId); }, 300);
   } catch (err) {

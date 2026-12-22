@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRunData, errorText, visibilityErrorText } from '../../assets/js/run/data.js';
+import { createRunData, errorText, visibilityErrorText, RUN_STATE, ACTIVE_STATES } from '../../assets/js/run/data.js';
 
 test('观测面错误码映射为可操作文案', () => {
   assert.match(errorText({ status: 404, code: 'session_not_linked' }), /未关联会话/);
@@ -89,4 +89,17 @@ test('可见性错误按 run_not_done / 404 / 400 / 503 给可操作文案', () 
   assert.equal(visibilityErrorText({ status: 404, code: 'not_found' }), '运行不存在或已被清理');
   assert.equal(visibilityErrorText({ status: 400, code: 'validation_error' }), '隐藏参数不合法，请刷新后重试');
   assert.equal(visibilityErrorText({ status: 503 }), '服务暂不可用，请稍后重试');
+});
+
+test('queued 是活动运行态，旧 run_conflict 文案不再命中', () => {
+  assert.equal(RUN_STATE.queued, '排队中');
+  assert.equal(ACTIVE_STATES.includes('queued'), true);
+  assert.equal(ACTIVE_STATES.includes('done'), false);
+  assert.equal(errorText({ status: 409, code: 'invalid_state' }), '当前状态不允许该操作');
+  assert.equal(errorText({ status: 409, code: 'binding_conflict' }), '执行节点已被占用，请刷新后重试');
+  assert.equal(errorText({ status: 409, code: 'run_conflict', message: '后端返回的启动冲突' }), '后端返回的启动冲突');
+  assert.notEqual(
+    errorText({ status: 409, code: 'run_conflict', message: '后端返回的启动冲突' }),
+    '同一工作区已有进行中的运行，请先结束它'
+  );
 });

@@ -5,7 +5,7 @@ component: CMP-run-data
 requirement: REQ-0019
 scenario: SCN-0004
 status: active
-updated: 2026-12-19
+updated: 2026-12-22
 ---
 
 # 运行编排数据服务
@@ -24,7 +24,7 @@ updated: 2026-12-19
 - 依赖：`shared/http`（fetch/JSON/错误归一）；不依赖 `DF`、页面或 `MOCK`；B3 图由调用方用 `workflow/data` 与 `workflow/model` 获取/映射。
 - 冷热属性：热（运行列表/详情轮询、发起运行）；无重试、无后台任务；失败快速返回，轮询由页面控制。
 - 变化轴：B4 端点/DTO、状态闭集、错误码；端点与词表变化集中在本文件。
-- 验证入口：`node tools/verify-m1-scenarios.js SCN-0004`（Playwright，22 条）、`node tools/verify-node-observability.js`（SCN-0021，15 条）、`node --test tests/shared/run-data.test.js`（含 `setVisibility` PATCH 请求体、`hidden` 查询透传、提示词 URL 编码与可见性错误文案）、`node --test tests/shared/run-inputs.test.js`、`node tools/verify-m1-scenarios.js SCN-0024`（6 条）；真实后端只读走查 `/api/v1/runs`。
+- 验证入口：`node tools/verify-m1-scenarios.js SCN-0004`（Playwright，32 条，含同工作区排队 REQ-0042）、`node tools/verify-node-observability.js`（SCN-0021，15 条）、`node --test tests/shared/run-data.test.js`（含 `setVisibility` PATCH 请求体、`hidden` 查询透传、提示词 URL 编码、可见性错误文案与 queued 活动态/旧 `run_conflict` 文案移除）、`node --test tests/shared/run-inputs.test.js`、`node tools/verify-m1-scenarios.js SCN-0024`（6 条）；真实后端只读走查 `/api/v1/runs`。
 - 验证计划：列表分页/过滤（含 `hidden`/`hidden=all`）；`RunSummary.intentPreview` 与 `RunDetail.intentMarkdown` 的透传（列表不带完整原文）；详情 DTO 字段（含 `workflowName`/`harnessName`/`intentPreview`/`graph`/`expertName`/`hidden`/`intentMarkdown`/`taskSpacePath`/`workspacePath`）与多 `visit` 节点记录；`listNodePrompts` 的 GET 路径、`runId`/`nodeId` 编码、错误透传与不缓存；start 请求体与 400/409 错误；cancel 幂等；`setVisibility` 的 PATCH 路径、`{runIds, hidden}` 请求体与 400/404/409（`run_not_done`）/503 文案；decision 的 400/404/409/503 文案与 409 刷新分支；会话日志 URL（含 `visit`）与 404；文件列表/内容、session 详情/事件、SSE/raw URL 的编码与 `visit`；观测面错误码文案。
 - 预算：源码约 8 KB；远低于 120k token。
 - 单独运行：`node tools/verify-m1-scenarios.js SCN-0004`。
@@ -57,18 +57,18 @@ updated: 2026-12-19
 
 ## 2 状态词表
 
-- `RunState`：`created` / `running` / `waiting_confirm` / `waiting_resume` / `done`；`outcome` 仅 `done` 时有值：`succeeded` / `failed` / `cancelled`。
+- `RunState`：`created` / `queued` / `running` / `waiting_confirm` / `waiting_resume` / `done`；`queued` 表示当前节点已就绪、等待所属工作区执行位，`outcome`/`finishedAt` 为空且 `archiveState` 不推进；后端不提供队列位置、预计等待时间或调序/优先级字段，UI 不推断。`outcome` 仅 `done` 时有值：`succeeded` / `failed` / `cancelled`。
 - `RunNodeState`：`queued` / `dispatched` / `waiting_confirm` / `waiting_resume` / `succeeded` / `rejected` / `failed`。
 - `archiveState`：`none` / `pending` / `stored` / `failed`。
 - `hidden`：布尔，`true` 表示从默认列表隐藏；只有 `done` 运行可设为 `true`（否则 409 `run_not_done`），取消隐藏不限状态；隐藏不改变 state/outcome/archiveState。
-- `ACTIVE_STATES`：`created` / `running` / `waiting_confirm` / `waiting_resume`；非终态决定详情轮询与终止入口。
+- `ACTIVE_STATES`：`created` / `queued` / `running` / `waiting_confirm` / `waiting_resume`；非终态决定详情轮询与终止入口。
 - 页面不得把 `outcome` 当 `state` 用；`waiting_confirm` 是 run 级等待人工确认，`waiting_resume` 是 run 级等待超时续跑，都不是节点级失败。
 
 ## 3 错误映射
 
 - `400 validation_error`：请求形状/路径非法；`unsupported_node_type`：图含 `split`/`fanout`（第二期开放）；`path_escape`：文件路径越界，回根目录。
 - `404 run_not_found`：运行或节点不存在；日志未上传时 `404`；`session_not_linked`：节点结果未关联执行会话（文件仍可用）。
-- `409 run_conflict`：同工作区已有活跃 run；`binding_conflict`：执行节点被占用；`invalid_state`：状态不允许（如对非 `waiting_confirm` 节点决策、对非 `waiting_resume` 节点续跑）；`session_log_missing`：结果上报缺日志；`session_archive_not_ready`：raw 归档未完成。
+- 后端已不再因同工作区存在其他未结束运行而返回 `409 run_conflict`（改为同工作区多运行排队）；`binding_conflict`：执行节点被占用；`invalid_state`：状态不允许（如对非 `waiting_confirm` 节点决策、对非 `waiting_resume` 节点续跑）；`session_log_missing`：结果上报缺日志；`session_archive_not_ready`：raw 归档未完成。
 - 续跑 `409 invalid_state` 的 `details.reason`：`node_not_waiting_resume`（节点已不等待）、`task_missing`（无 taskId）、`session_missing`（无 sessionId）、`instance_not_dispatchable`（实例不可派发）、`task_not_resumable`（任务不可重开）；`errorText` 按 reason 给具体文案，未知 reason 回落通用 409 文案。
 - 决策 `400 validation_error` / `404 not_found` / `409 invalid_state` / `503 service_unavailable`：`decisionErrorText` 分别给「修正后重试 / 运行或节点不存在 / 已处理或状态已变化 / 服务暂不可用」文案；页面在 404 关闭弹层、409 刷新详情，均不自动重复提交。
 - 可见性 `400 validation_error`（`runIds`/`hidden` 形状）/ `404 not_found`（`details.id` 为缺失 runId）/ `409 invalid_state`（`details.reason=run_not_done`，仅 `hidden=true` 时）/ `503`：`visibilityErrorText` 分别给「隐藏参数不合法 / 运行不存在或已被清理 / 运行尚未结束，不能隐藏 / 服务暂不可用」文案；页面提示后刷新列表，不自动重试。

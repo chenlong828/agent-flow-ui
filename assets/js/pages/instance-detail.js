@@ -222,6 +222,16 @@ function graphNodeName(nodeId) {
   return node ? node.name : (nodeId || '当前节点');
 }
 
+/** 运行级排队横幅：run 为 queued 时等待工作区执行位，取得后由后端自动推进。 */
+function queuedBannerHTML(run) {
+  if (run.state !== 'queued') return '';
+  return '<div class="id-wait id-queue" id="id-queue-banner">' +
+    '<div class="id-wait-h"><b>排队中，等待工作区执行位</b></div>' +
+    '<div class="id-wait-tip">当前工作区正在执行其他运行。当前节点结束后，本运行会自动开始或继续。</div>' +
+    '<div class="id-wait-tip">等待期间可终止本次运行；不会影响同工作区其他运行。</div>' +
+    '</div>';
+}
+
 /** 运行级等待横幅：run 为 waiting_resume 时替换为可操作的超时说明。 */
 function waitingBannerHTML(run) {
   if (run.state !== 'waiting_resume') return '';
@@ -235,7 +245,7 @@ function waitingBannerHTML(run) {
       (code ? tag(code, 'amber') : '') + '</div>' +
     (message ? '<div class="id-wait-err">' + esc(message) + '</div>' : '') +
     '<div class="id-wait-tip">使用原任务、原会话继续；不会新建运行。继续后仍可能再次超时。</div>' +
-    '<div class="id-wait-tip">等待期间该工作区不能启动新的运行，直到继续或取消。</div>' +
+    '<div class="id-wait-tip">等待期间不占用工作区执行位，其他运行可以继续；继续后本运行可能需要排队等待执行位。</div>' +
     '<div class="id-wait-acts">' +
       '<button type="button" class="btn primary" id="id-wait-resume"' + (state.resuming ? ' disabled' : '') + '>' +
         icon('play', 14) + (state.resuming ? '正在继续…' : '继续执行') + '</button>' +
@@ -297,7 +307,7 @@ function render() {
   const filesBtn = document.getElementById('id-files');
   if (filesBtn) filesBtn.onclick = openRunFilesModal;
   body = document.getElementById('page-body');
-  body.innerHTML = waitingBannerHTML(run) + inputsHTML() + traceHTML();
+  body.innerHTML = queuedBannerHTML(run) + waitingBannerHTML(run) + inputsHTML() + traceHTML();
   bindWaitingActions();
   if (state.graph) paint();
   if (state.modal) syncNodeModal();
@@ -701,7 +711,8 @@ function bindConfirm(node, mode) {
     runs.decide(state.run.runId, node.id, { decision: decision, comment: comment || undefined })
       .then(function (detail) {
         busy = false;
-        DF.toast(decisionToast(mode, decision), decision === 'pass' ? 'ok' : 'warn');
+        const queued = detail && detail.state === 'queued';
+        DF.toast(queued ? '已提交，排队等待执行位' : decisionToast(mode, decision), decision === 'pass' ? 'ok' : 'warn');
         applyDecisionDetail(detail);
       })
       .catch(function (err) {
@@ -731,6 +742,19 @@ function resumeCurrentNode() {
 }
 
 /** 续跑：不传 body；200 用响应 RunDetail 更新页面后再拉一次详情；409/503 保留按钮。 */
+function resumeToast(detail, nodeId) {
+  if (detail && detail.state === 'queued') return '已提交，排队等待执行位';
+  const record = detail && Array.isArray(detail.nodes)
+    ? detail.nodes
+      .filter(function (node) { return node.nodeId === nodeId; })
+      .sort(function (a, b) { return (Number(b.visit) || 1) - (Number(a.visit) || 1); })[0]
+    : null;
+  if (detail && detail.state === 'running' && record && record.state === 'dispatched') {
+    return '已提交，等待客户端执行';
+  }
+  return '已提交';
+}
+
 function resumeNodeAction(nodeId) {
   if (!state.run || !nodeId || state.resuming) return;
   state.resuming = true;
@@ -739,7 +763,7 @@ function resumeNodeAction(nodeId) {
     state.resuming = false;
     state.run = detail;
     indexNodes(detail);
-    DF.toast('已提交，等待客户端执行', 'ok');
+    DF.toast(resumeToast(detail, nodeId), 'ok');
     render();
     load();
   }).catch(function (err) {
@@ -760,7 +784,7 @@ function resumeNodeAction(nodeId) {
 function stopRun() {
   DF.modal.confirm({
     title: '终止运行',
-    html: '终止后<b>正在执行的节点将被取消</b>，运行进入「已终止」终态，不可恢复。',
+    html: '只结束本次运行；如当前有执行中的节点会被取消；<b>不会影响同工作区其他运行</b>。',
     danger: true,
     okText: '终止'
   }).then(function (ok) {

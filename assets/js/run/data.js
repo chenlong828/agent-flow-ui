@@ -13,6 +13,7 @@ const UPLOAD_TIMEOUT_MS = 120000;
 
 export const RUN_STATE = {
   created: '已创建',
+  queued: '排队中',
   running: '运行中',
   waiting_confirm: '等待人工确认',
   waiting_resume: '执行超时，等待继续',
@@ -42,7 +43,7 @@ export const ARCHIVE_STATE = {
   failed: '归档失败'
 };
 
-export const ACTIVE_STATES = ['created', 'running', 'waiting_confirm', 'waiting_resume'];
+export const ACTIVE_STATES = ['created', 'queued', 'running', 'waiting_confirm', 'waiting_resume'];
 
 const CODE_TEXT = {
   session_not_linked: '该节点结果未关联会话；任务文件仍可查看',
@@ -315,7 +316,6 @@ export function createRunData() {
 }
 
 function conflictText(err) {
-  if (err.code === 'run_conflict') return '同一工作区已有进行中的运行，请先结束它';
   if (err.code === 'binding_conflict') return '执行节点已被占用，请刷新后重试';
   if (err.code === 'invalid_state') return '当前状态不允许该操作';
   if (err.code === 'session_log_missing') return '执行日志尚未上传，请稍后重试';

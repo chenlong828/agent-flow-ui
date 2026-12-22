@@ -2,7 +2,7 @@
 layer: design
 module: global
 status: current
-updated: 2026-12-20
+updated: 2026-12-22
 ---
 
 # 系统架构（现行真相）
@@ -27,7 +27,7 @@ updated: 2026-12-20
 | `CMP-ui-shell` | 16 页公共外壳 | `assets/js/ui.js` | 顶栏、左侧导航、面包屑/页头、用户区、待确认角标、字号缩放、`DF.*` 原语 |
 | `CMP-workflow-list` | `pages/workflow-list.html` | `workflow-list.js` | B3 工作流列表、筛选、统计、新建向导/复制/改名/删除/导入导出；无运行入口 |
 | `CMP-workflow-editor` | `pages/workflow-editor.html?id=` | `workflow-editor.js` + `workflow/views/*` + `workflow/expert-picker.js` | 画布阶段/节点/边编辑、双击 90% 属性弹层、专家卡片与选择弹层、本地校验、手动保存、DSL 预览与导出；无发布/版本/运行 |
-| `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表（提交内容摘要与两行条目）、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择；路径选择器含已登记工作区与本机历史）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径与全窗口阅读、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentPreview）、按轮会话日志下载；后端未提供的控制入口置灰 |
+| `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表（提交内容摘要与两行条目）、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择；路径选择器含已登记工作区与本机历史）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径与全窗口阅读、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、同工作区多运行排队（`queued` 活动态、排队横幅、决策/续跑排队提示）、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentPreview）、按轮会话日志下载；后端未提供的控制入口置灰 |
 | `CMP-run-files` | `instance-detail.html` 节点弹层/页头任务文件 | `run/views/files.js` | 运行任务文件只读浏览：根切换、面包屑、目录懒加载、Markdown/文本/二进制/截断预览、全窗口阅读（100% 视口、列表可折叠） |
 | `CMP-run-session` | `instance-detail.html` 节点弹层执行会话 | `run/views/session.js` | 执行会话只读：详情、历史事件、`EventSource` 实时追加、raw 下载；无 sessionId |
 | `CMP-skills` | `pages/skills.html` + `pages/skill-detail.html?id=&mode=` | `skills.js`、`skill-detail.js`、`skill-common.js`、`skill-detail-markdown.js`、共享面板 `skill-panel*.js` | Skill 列表、筛选、启停、删除、引用方；专门页只做外壳，查看/编辑/新建由共享面板 `SKP` 承接（正文用 Milkdown 渲染、编辑走草稿），专家弹层复用同一面板 |
@@ -51,7 +51,7 @@ updated: 2026-12-20
 | 静态服务 | `server.js` | 静态文件 + `/` 302 | 只服务 `pages/` 与 `assets/`，绑定 `127.0.0.1`；拒绝点文件与越界路径 |
 | 同源网关 | `bff/`（`CMP-bff`） | `/api/v1/*`、`/healthz` 透明转发 | 与 `server.js` 同进程；不做 DTO 映射、revision、重试、聚合；详见 `components/bff/spec.md` |
 | 工作流数据服务 | `assets/js/workflow/data.js` | `CMP-workflow-data` §1 的 11 个操作 | B3 工作流唯一读写入口；页面不得直接 `fetch /api/v1/workflows*`；规格见 `components/workflow-data/spec.md` |
-| 运行数据服务 | `assets/js/run/data.js` | `CMP-run-data` §0 的 16 个操作 + 状态词表 | B4 run 唯一读写入口；页面不得直接 `fetch /api/v1/runs*`；含初始资料上传/删除/列表/内容 URL 与 client 文件/session 只读方法；规格见 `components/run-data/spec.md` |
+| 运行数据服务 | `assets/js/run/data.js` | `CMP-run-data` §0 的 16 个操作 + 状态词表（含 `queued` 活动态） | B4 run 唯一读写入口；页面不得直接 `fetch /api/v1/runs*`；含初始资料上传/删除/列表/内容 URL 与 client 文件/session 只读方法；规格见 `components/run-data/spec.md` |
 | Markdown 编辑器适配 | `assets/js/shared/markdown-editor.js` | `mountMarkdown/destroyMarkdown` | Milkdown 7.7.0（`DEP-0001`）唯一入口；Skill 正文与运行意图共用；不泄漏第三方类型 |
 | Markdown 显示渲染 | `assets/js/shared/markdown.js` | `renderMarkdown/renderInline` | 只读渲染模型输出（运行节点消息）；先转义后出标签，链接只放行 http(s)/mailto/站内路径 |
 | 文件预览 | `assets/js/shared/file-preview.js` | 文件头、Markdown/文本/二进制/截断渲染与语言标签 | 运行文件 `CMP-run-files` 与客户端目录浏览共用；不取数、不导航、不宿主全屏 |
@@ -189,7 +189,7 @@ updated: 2026-12-20
 | `CMP-workflow-editor` | ✓ | ✓ | `SCN-0019` verified（28/28） | — |
 | `CMP-workflow-data` | ✓ | — | `SCN-0018/0019` 页面路径 + 26 条纯逻辑 | — |
 | `CMP-run-data` | ✓ | — | `SCN-0004` 页面路径 | — |
-| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（26/26）+ `SCN-0022` verified（8/8）+ `SCN-0021` verified（15/15）+ `SCN-0030` verified（4/4） | — |
+| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（32/32）+ `SCN-0022` verified（8/8）+ `SCN-0021` verified（15/15）+ `SCN-0030` verified（4/4） | — |
 | `CMP-skills` | ✓ | ✓ | `SCN-0005` 4/4 + `SCN-0014` 5/5 + `SCN-0015` 4/4 + `SCN-0016` 4/4 + `SCN-0017` 4/4；引擎 29/29；`SCN-0013` 已废弃 | — |
 | `CMP-experts` | ✓ | ✓ | `SCN-0006` verified（4/4） | — |
 | `CMP-harnesses` | ✓ | ✓ | `SCN-0007` verified（4/4）+ `SCN-0028` verified（5/5） | — |

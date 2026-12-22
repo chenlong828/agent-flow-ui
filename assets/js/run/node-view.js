@@ -200,7 +200,7 @@ export function resumeNotice(runNode, resuming) {
     '<div class="id-wait-acts">' +
       '<button type="button" class="btn primary" data-resume-node="' + esc(runNode.nodeId || '') + '"' +
         (resuming ? ' disabled' : '') + '>' + icon('play', 14) + (resuming ? '正在继续…' : '继续执行') + '</button>' +
-      '<span class="sub">继续后节点回到「已派发」，等待执行节点领取。</span>' +
+      '<span class="sub">继续后节点进入「待执行」，取得工作区执行位后再变为「运行中」。</span>' +
     '</div></div>';
 }
 

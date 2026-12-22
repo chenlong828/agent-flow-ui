@@ -100,6 +100,10 @@ const RUN_DONE = 'aaaaaaaa-0000-4000-8000-000000000001';
 const RUN_DONE_CANCELLED = 'aaaaaaaa-0000-4000-8000-000000000004';
 const RUN_HIDDEN = 'aaaaaaaa-0000-4000-8000-000000000017';
 const RUN_VISIBILITY_409 = 'aaaaaaaa-0000-4000-8000-000000000018';
+const RUN_QUEUED = 'aaaaaaaa-0000-4000-8000-000000000022';
+const RUN_QUEUED_DECISION = 'aaaaaaaa-0000-4000-8000-000000000023';
+const RUN_QUEUED_RESUME = 'aaaaaaaa-0000-4000-8000-000000000024';
+const RUN_QUEUED_CANCEL = 'aaaaaaaa-0000-4000-8000-000000000025';
 const HISTORY_WF = '99999999-9999-4999-8999-999999999999';
 
 /** 超时等待态的可注入夹具：常见于续跑前的 run，带 taskId 与 timeout error。 */
@@ -215,6 +219,61 @@ function listRunFixture(runId, extra) {
   }, extra);
 }
 
+/** 排队中的运行：同一工作区可同时存在多条未结束运行；节点 queued 的 taskId 为空或保留旧任务。 */
+function queuedRunFixture(runId, extra) {
+  const iso = (min) => new Date(Date.now() - min * 60000).toISOString();
+  return Object.assign({
+    runId: runId,
+    workflowId: WORKFLOW_IN_RUNS,
+    workflowRevision: 3,
+    harnessId: 'h-1',
+    clientId: 'client-stub-01',
+    instanceId: 'bbbbbbbb-0000-4000-8000-000000000003',
+    state: 'queued',
+    outcome: null,
+    currentNodeId: 'n2',
+    archiveState: 'none',
+    createdAt: iso(2), startedAt: iso(2), finishedAt: null,
+    workspacePath: '/tmp/fake/ws-3',
+    taskSpacePath: '/tmp/fake/ws-3/.agent-flow/task/' + runId,
+    autoConfirm: false,
+    finalMessage: null,
+    error: null,
+    nodes: [
+      { nodeId: 'n1', nodeType: 'start', visit: 1, state: 'succeeded', taskId: 't-q1', verdict: null, message: '开始', error: null, dispatchedAt: iso(2), finishedAt: iso(1) },
+      { nodeId: 'n2', nodeType: 'agent', visit: 1, state: 'queued', taskId: null, verdict: null, message: '', error: null, dispatchedAt: null, finishedAt: null }
+    ]
+  }, extra);
+}
+
+/** 人工确认后可进入 queued 的运行：confirm 节点等待决策，下一节点排队。 */
+function queuedDecisionRunFixture(runId, extra) {
+  const iso = (min) => new Date(Date.now() - min * 60000).toISOString();
+  return Object.assign({
+    runId: runId,
+    workflowId: WORKFLOW_IN_RUNS,
+    workflowRevision: 3,
+    harnessId: 'h-1',
+    clientId: 'client-stub-01',
+    instanceId: runId.replace('aaaaaaaa', 'bbbbbbbb'),
+    state: 'waiting_confirm',
+    outcome: null,
+    currentNodeId: 'n2',
+    archiveState: 'none',
+    createdAt: iso(12), startedAt: iso(12), finishedAt: null,
+    workspacePath: '/tmp/fake/ws-3',
+    taskSpacePath: '/tmp/fake/ws-3/.agent-flow/task/' + runId,
+    autoConfirm: false,
+    decisionQueued: true,
+    finalMessage: null,
+    error: null,
+    nodes: [
+      { nodeId: 'n1', nodeType: 'start', visit: 1, state: 'succeeded', taskId: 't-q2', verdict: null, message: '开始', error: null, dispatchedAt: iso(12), finishedAt: iso(11) },
+      { nodeId: 'n2', nodeType: 'confirm', visit: 1, state: 'waiting_confirm', taskId: null, verdict: null, message: '请确认方案', error: null, dispatchedAt: null, finishedAt: null }
+    ]
+  }, extra);
+}
+
 function conflictB3() {
   return {
     handle: async function (method, path, body, headers) {
@@ -310,6 +369,25 @@ function captureRunFetchInit() {
 }
 /* 发起运行弹窗里的 Milkdown 用替身，避免测试依赖 vendor 包的真实编辑行为。 */
 function launchEditorInit() {
+  var seenToasts = [];
+  function recordToasts() {
+    try {
+      document.querySelectorAll('.toast').forEach(function (t) {
+        var text = (t.textContent || '').trim();
+        if (!text || seenToasts.indexOf(text) >= 0) return;
+        seenToasts.push(text);
+        window.sessionStorage.setItem('__DF_TOASTS__', JSON.stringify(seenToasts));
+      });
+    } catch { /* 测试辅助，不影响页面 */ }
+  }
+  function startToastRecorder() {
+    try {
+      recordToasts();
+      new MutationObserver(recordToasts).observe(document.documentElement, { childList: true, subtree: true });
+    } catch { /* 测试辅助，不影响页面 */ }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startToastRecorder);
+  else startToastRecorder();
   window.__AGENTFLOW_SKILL_MD__ = {
     mount: function (target, opts) {
       var ta = document.createElement('textarea');
@@ -447,6 +525,10 @@ async function scn0004T5(browser) {
     assert.match(sent.intentMarkdown, /验证发起运行/);
     assert.equal(sent.autoConfirm, false);
     assert.match(ctx.page.url(), new RegExp('instance-detail\\.html\\?id='));
+    const toasts = await ctx.page.evaluate(function () {
+      try { return JSON.parse(window.sessionStorage.getItem('__DF_TOASTS__') || '[]'); } catch { return []; }
+    });
+    assert.ok(toasts.indexOf('已提交运行；工作区忙时会自动排队') >= 0, '启动成功提示: ' + toasts.join('|'));
     noErrors(ctx);
   } finally { await ctx.page.close(); }
 }
@@ -976,6 +1058,196 @@ async function scn0004T26(browser) {
   } finally { await page.close(); }
 }
 
+async function scn0004T27(browser) {
+  const ctx = await open(browser, 'instances', '', {
+    b3: fakeB3,
+    setup: function () { runFixtures(); addRunFixture(queuedRunFixture(RUN_QUEUED)); },
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 6);
+    const labels = await page.locator('#in-tabs .tab').allTextContents();
+    assert.ok(labels.some((x) => x.includes('全部') && x.includes('6')), '全部计数: ' + labels.join('|'));
+    assert.ok(labels.some((x) => x.includes('进行中') && x.includes('2')), '进行中计数: ' + labels.join('|'));
+    const row = runRow(page, RUN_QUEUED);
+    assert.match(await row.innerText(), /排队中/);
+    assert.equal(await row.locator('[data-act="stop"]').count(), 1);
+    assert.equal(await row.locator('.btn', { hasText: '去确认' }).count(), 0);
+    assert.equal(await row.locator('.btn', { hasText: '去继续' }).count(), 0);
+    assert.equal(await runRow(page, RUN_RUNNING).count(), 1, '同工作区的多条未结束运行不得去重');
+
+    await page.locator('#in-tabs .tab', { hasText: '进行中' }).click();
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('#page-body .in-item[data-run]').count(), 2);
+    assert.equal(await runRow(page, RUN_QUEUED).count(), 1);
+    assert.equal(await runRow(page, RUN_RUNNING).count(), 1);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0004T28(browser) {
+  const run = queuedRunFixture(RUN_QUEUED);
+  const ctx = await open(browser, 'instance-detail', 'id=' + RUN_QUEUED, {
+    b3: fakeB3,
+    setup: function () { runFixtures(); addRunFixture(run); },
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    const banner = page.locator('#id-queue-banner');
+    assert.equal(await banner.count(), 1);
+    const text = await banner.innerText();
+    assert.match(text, /排队中，等待工作区执行位/);
+    assert.match(text, /当前工作区正在执行其他运行。当前节点结束后，本运行会自动开始或继续。/);
+    assert.match(text, /等待期间可终止本次运行；不会影响同工作区其他运行。/);
+    assert.doesNotMatch(text, /第\s*\d+\s*位|预计/);
+    assert.equal(await page.locator('#id-wait-banner').count(), 0);
+    assert.equal(await page.locator('#id-wait-resume').count(), 0);
+    assert.equal(await page.locator('#id-stop').count(), 1);
+    assert.match(await page.locator('.page-header').textContent(), /排队中/);
+
+    await page.locator('.cv-node[data-node="n2"]').dblclick();
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.modal-screen .id-confirm-card').count(), 0);
+    assert.equal(await page.locator('#id-node-wait').count(), 0);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(120);
+
+    let detailGets = 0;
+    page.on('request', (req) => {
+      if (req.method() !== 'GET') return;
+      if (new URL(req.url()).pathname.endsWith('/api/v1/runs/' + RUN_QUEUED)) detailGets++;
+    });
+    run.state = 'running';
+    run.nodes[1].state = 'dispatched';
+    run.nodes[1].taskId = 't-q2';
+    await banner.waitFor({ state: 'detached', timeout: 7000 });
+    assert.ok(detailGets >= 1, 'queued 详情必须继续轮询');
+    assert.match(await page.locator('.page-header').textContent(), /运行中/);
+    assert.equal(await page.locator('.cv-node.st-run').count(), 1);
+    assert.equal(await page.locator('#id-stop').count(), 1);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0004T29(browser) {
+  const ctx = await open(browser, 'instance-detail', 'id=' + RUN_QUEUED_DECISION, {
+    b3: fakeB3,
+    setup: function () { runFixtures(); addRunFixture(queuedDecisionRunFixture(RUN_QUEUED_DECISION)); },
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    const decisions = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && /\/decision$/.test(new URL(req.url()).pathname)) decisions.push(new URL(req.url()).pathname);
+    });
+    await page.locator('.cv-node[data-node="n2"]').dblclick();
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('#cf-ok').count(), 1);
+    await page.locator('#cf-ok').click();
+    await page.locator('.toast', { hasText: '已提交，排队等待执行位' }).waitFor({ timeout: 5000 });
+    assert.equal(decisions.length, 1);
+    assert.equal(await page.locator('#id-queue-banner').count(), 1);
+    assert.equal(await page.locator('.toast', { hasText: '已提交，等待客户端执行' }).count(), 0);
+    assert.equal(await page.locator('.id-confirm-card').count(), 0);
+    assert.match(await page.locator('.page-header').textContent(), /排队中/);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0004T30(browser) {
+  const ctx = await open(browser, 'instance-detail', 'id=' + RUN_QUEUED_RESUME, {
+    b3: fakeB3,
+    setup: function () {
+      runFixtures();
+      addRunFixture(resumeRunFixture(RUN_QUEUED_RESUME, { resumeQueued: true }));
+    },
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    const resumes = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && /\/resume$/.test(new URL(req.url()).pathname)) resumes.push(new URL(req.url()).pathname);
+    });
+    await page.locator('#id-wait-resume').click();
+    await page.locator('.toast', { hasText: '已提交，排队等待执行位' }).waitFor({ timeout: 5000 });
+    assert.equal(resumes.length, 1);
+    assert.equal(await page.locator('#id-queue-banner').count(), 1);
+    assert.equal(await page.locator('#id-wait-banner').count(), 0);
+    assert.equal(await page.locator('.toast', { hasText: '已提交，等待客户端执行' }).count(), 0);
+    assert.match(await page.locator('.page-header').textContent(), /排队中/);
+    assert.match(await page.locator('.cv-node[data-node="n2"]').getAttribute('class'), /st-pending/);
+    await page.locator('.cv-node[data-node="n2"]').dblclick();
+    await page.waitForTimeout(250);
+    assert.match(await page.locator('.modal-screen').innerText(), /t-r2/);
+    assert.equal(await page.locator('#id-node-wait').count(), 0);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0004T31(browser) {
+  const ctx = await open(browser, 'instance-detail', 'id=' + RUN_QUEUED_CANCEL, {
+    b3: fakeB3,
+    setup: function () { runFixtures(); addRunFixture(queuedRunFixture(RUN_QUEUED_CANCEL)); },
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    const cancels = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && /\/cancel$/.test(new URL(req.url()).pathname)) cancels.push(new URL(req.url()).pathname);
+    });
+    await page.locator('#id-stop').click();
+    await page.locator('#mc-ok').waitFor({ timeout: 3000 });
+    const dialogText = await page.locator('.modal').last().innerText();
+    assert.match(dialogText, /只结束本次运行/);
+    assert.match(dialogText, /不会影响同工作区其他运行/);
+    await page.locator('#mc-ok').click();
+    await page.waitForTimeout(600);
+    assert.equal(cancels.length, 1);
+    assert.match(cancels[0], new RegExp('/runs/' + RUN_QUEUED_CANCEL + '/cancel$'));
+    assert.match(await page.locator('.page-header').textContent(), /已终止/);
+    assert.equal(await page.locator('#id-stop').count(), 0);
+
+    await page.goto(BASE + '/pages/instances.html');
+    await page.waitForTimeout(700);
+    assert.match(await runRow(page, RUN_QUEUED_CANCEL).innerText(), /已终止/);
+    const sibling = runRow(page, RUN_RUNNING);
+    assert.match(await sibling.innerText(), /运行中/);
+    assert.equal(await sibling.locator('[data-act="stop"]').count(), 1);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0004T32(browser) {
+  const ctx = await open(browser, 'instances', '', {
+    b3: fakeB3,
+    setup: runFixtures,
+    initScript: launchEditorInit,
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    fakeB1.failNextStart(409, 'run_conflict', {}, '后端返回的启动冲突');
+    await page.locator('#in-launch').click();
+    await page.locator('#stub-intent').waitFor({ timeout: 5000 });
+    await page.fill('#rn-path', '/tmp/scn0004/ws-conflict');
+    await page.fill('#stub-intent', '## 冲突场景\n\n- 验证旧错误文案已移除');
+    await page.locator('.modal .d-foot .btn.primary').click();
+    const toast = page.locator('.toast.err').last();
+    await toast.waitFor({ timeout: 5000 });
+    const text = await toast.innerText();
+    assert.doesNotMatch(text, /同一工作区已有进行中的运行/);
+    assert.match(text, /后端返回的启动冲突/);
+    assert.equal(await page.locator('.modal').count(), 1, '启动失败必须保留弹窗');
+    assert.equal(page.url().includes('instance-detail'), false);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
 async function scn0004T9(browser) {
   const ctx = await openRunPage(browser, 'instance-detail', 'id=' + RUN_RESUME);
   try {
@@ -993,7 +1265,7 @@ async function scn0004T9(browser) {
     assert.match(bannerText, /执行超时，等待继续/);
     assert.match(bannerText, /prompt 超时（1800000ms）/);
     assert.match(bannerText, /使用原任务、原会话继续；不会新建运行/);
-    assert.match(bannerText, /等待期间该工作区不能启动新的运行/);
+    assert.match(bannerText, /等待期间不占用工作区执行位，其他运行可以继续；继续后本运行可能需要排队等待执行位。/);
     assert.match(bannerText, /t-10/);
     assert.equal(await page.locator('#id-wait-resume').isDisabled(), false);
     assert.equal(await page.locator('#id-wait-stop').count(), 1);
@@ -1007,6 +1279,7 @@ async function scn0004T9(browser) {
     await page.locator('.cv-node[data-node="n2"]').dblclick();
     await page.waitForTimeout(250);
     assert.equal(await page.locator('#id-node-wait').count(), 1);
+    assert.match(await page.locator('#id-node-wait').innerText(), /继续后节点进入「待执行」，取得工作区执行位后再变为「运行中」。/);
     assert.equal(await page.locator('#id-node-wait [data-resume-node="n2"]').count(), 1);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(120);
@@ -3099,7 +3372,13 @@ const SCENARIOS = [
     ['SCN-0004-T23', '正', '列表首行显示提交内容摘要，长诉求单行省略且不暴露原文尾部', scn0004T23],
     ['SCN-0004-T24', '正', '两行条目保留执行元信息与操作入口；桌面宽度下按钮不裁切、整页无横向滚动', scn0004T24],
     ['SCN-0004-T25', '正', '空/缺失摘要显示占位，按状态保留确认、继续、终止、隐藏入口', scn0004T25],
-    ['SCN-0004-T26', '反', '列表不为提示词逐条请求运行详情，缺摘要时只显示占位', scn0004T26]
+    ['SCN-0004-T26', '反', '列表不为提示词逐条请求运行详情，缺摘要时只显示占位', scn0004T26],
+    ['SCN-0004-T27', '正', 'queued 运行进入进行中 Tab 并显示终止入口，同工作区多条运行不去重', scn0004T27],
+    ['SCN-0004-T28', '正', '排队详情显示排队横幅与终止入口，无继续/确认入口，轮询后自动进入运行中', scn0004T28],
+    ['SCN-0004-T29', '正', '人工确认后返回 queued 时提示排队并显示排队横幅', scn0004T29],
+    ['SCN-0004-T30', '正', '超时续跑后返回 queued 时提示排队、保留旧 taskId 且不提示已派发', scn0004T30],
+    ['SCN-0004-T31', '正', '终止排队运行只结束目标运行，不影响同工作区运行；确认文案明确不影响其他运行', scn0004T31],
+    ['SCN-0004-T32', '反', '启动 409 run_conflict 不再映射旧工作区占用文案，保留弹窗并显示后端消息', scn0004T32]
   ]],
   ['SCN-0022', '执行中确认点（MCP confirmation_request）', [
     ['SCN-0022-T1', '正', '按 verdict.kind 识别执行中确认点并渲染问题/上下文/选项', scn0022T1],

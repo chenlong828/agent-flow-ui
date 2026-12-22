@@ -402,10 +402,10 @@ for (const k of Object.keys(MOCK)) {
     if (!node.taskId) {
       return { status: 409, body: { error: { code: 'invalid_state', message: '当前状态不允许该操作：task_missing', details: { reason: 'task_missing' } } } };
     }
-    node.state = 'dispatched';
+    node.state = run.resumeQueued ? 'queued' : 'dispatched';
     node.error = null;
     node.finishedAt = null;
-    run.state = 'running';
+    run.state = run.resumeQueued ? 'queued' : 'running';
     run.outcome = null;
     run.finishedAt = null;
     return { status: 200, body: runDetail(run) };
@@ -515,10 +515,10 @@ for (const k of Object.keys(MOCK)) {
       }
       /* 执行中确认点：pass/reject 都续跑同一节点，visit 不变、taskId 替换，不推进到 n3。 */
       if (node.verdict && node.verdict.kind === 'confirmation_request') {
-        node.state = 'dispatched';
-        node.taskId = 't-resume-' + nodeId + '-' + (++seq);
+        node.state = run.decisionQueued ? 'queued' : 'dispatched';
+        node.taskId = run.decisionQueued ? node.taskId : 't-resume-' + nodeId + '-' + (++seq);
         node.finishedAt = null;
-        run.state = 'running';
+        run.state = run.decisionQueued ? 'queued' : 'running';
         run.outcome = null;
         run.currentNodeId = nodeId;
         return Promise.resolve({ status: 200, body: runDetail(run) });
@@ -527,10 +527,15 @@ for (const k of Object.keys(MOCK)) {
       node.finishedAt = new Date().toISOString();
       node.message = (body.comment || node.message || '');
       node.verdict = { decision: decision, reason: body.comment || '' };
-      run.state = decision === 'pass' ? 'running' : 'running';
+      const queued = Boolean(run.decisionQueued) && decision === 'pass';
+      run.state = queued ? 'queued' : 'running';
       run.currentNodeId = 'n3';
       if (decision === 'pass') {
-        run.nodes.push({ nodeId: 'n3', nodeType: 'end', visit: 1, state: 'dispatched', taskId: 't-8', verdict: null, message: '', error: null, dispatchedAt: new Date().toISOString(), finishedAt: null });
+        run.nodes.push({
+          nodeId: 'n3', nodeType: 'end', visit: 1, state: queued ? 'queued' : 'dispatched',
+          taskId: queued ? null : 't-8', verdict: null, message: '', error: null,
+          dispatchedAt: queued ? null : new Date().toISOString(), finishedAt: null
+        });
       }
       return Promise.resolve({ status: 200, body: runDetail(run) });
     }
@@ -1476,8 +1481,8 @@ for (const k of Object.keys(MOCK)) {
     failNextInputUpload: function (status, code, details) {
       inputUploadFailures.push({ status: status, code: code, details: details });
     },
-    failNextStart: function (status, code, details) {
-      startFailures.push({ status: status, code: code, details: details });
+    failNextStart: function (status, code, details, message) {
+      startFailures.push({ status: status, code: code, details: details, message: message });
     },
     failNextWorkflowList: function (status, code) {
       workflowListFailures.push({ status: status || 500, body: { error: { code: code || 'internal_error', message: '流程列表不可用' } } });
