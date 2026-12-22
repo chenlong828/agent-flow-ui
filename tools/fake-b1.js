@@ -285,6 +285,9 @@ for (const k of Object.keys(MOCK)) {
           fakeEntry('intent.md', 'intent.md', 'file', 105, 'text/markdown; charset=utf-8', 'markdown'),
           fakeEntry('src', 'src', 'dir', null, null, null),
           fakeEntry('main.ts', 'main.ts', 'file', 180, 'text/typescript; charset=utf-8', 'typescript'),
+          fakeEntry('flow.md', 'flow.md', 'file', 400, 'text/markdown; charset=utf-8', 'markdown'),
+          fakeEntry('diagram.mmd', 'diagram.mmd', 'file', 180, 'text/plain; charset=utf-8', null),
+          fakeEntry('broken.mmd', 'broken.mmd', 'file', 80, 'text/plain; charset=utf-8', null),
           fakeEntry('logo.png', 'logo.png', 'file', 2048, 'image/png', null),
           fakeEntry('big.log', 'big.log', 'file', 2097152, 'text/plain; charset=utf-8', 'text')
         ],
@@ -316,6 +319,39 @@ for (const k of Object.keys(MOCK)) {
         content: path === 'main.ts'
           ? "export function hello(name: string) {\n  return 'hello ' + name;\n}\n"
           : "import { hello } from './main';\n\nhello('world');\n",
+        truncated: false, reason: null
+      }) };
+    }
+    if (path === 'flow.md') {
+      return { status: 200, body: Object.assign(base, {
+        name: 'flow.md', sizeBytes: 400, contentType: 'text/markdown; charset=utf-8', language: 'markdown',
+        content: [
+          '# 预览示例',
+          '',
+          '```mermaid',
+          'flowchart TD',
+          '  A[读取文件] --> B{格式?}',
+          '  B --> C[渲染]',
+          '```',
+          '',
+          '```ts',
+          'const answer: number = 42;',
+          '```'
+        ].join('\n'),
+        truncated: false, reason: null
+      }) };
+    }
+    if (path === 'diagram.mmd') {
+      return { status: 200, body: Object.assign(base, {
+        name: 'diagram.mmd', sizeBytes: 180, contentType: 'text/plain; charset=utf-8', language: null,
+        content: ['sequenceDiagram', '  User->>Preview: 打开 diagram.mmd', '  Preview-->>User: 渲染 SVG'].join('\n'),
+        truncated: false, reason: null
+      }) };
+    }
+    if (path === 'broken.mmd') {
+      return { status: 200, body: Object.assign(base, {
+        name: 'broken.mmd', sizeBytes: 80, contentType: 'text/plain; charset=utf-8', language: null,
+        content: 'flowchart TD\n  A[未闭合',
         truncated: false, reason: null
       }) };
     }

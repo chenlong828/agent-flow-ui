@@ -147,6 +147,11 @@ export function renderMarkdown(source) {
         index += 1;
       }
       if (index < lines.length) index += 1;
+      if (/^mermaid$/i.test(lang)) {
+        out.push('<div class="md-mermaid" data-mermaid><pre class="md-code md-mermaid-src"><code class="lang-mermaid">' +
+          escapeHtml(buffer.join('\n')) + '</code></pre></div>');
+        continue;
+      }
       out.push('<pre class="md-code"><code' + (lang ? ' class="lang-' + escapeHtml(lang) + '"' : '') + '>' +
         escapeHtml(buffer.join('\n')) + '</code></pre>');
       continue;

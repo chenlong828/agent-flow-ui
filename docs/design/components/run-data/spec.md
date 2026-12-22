@@ -29,7 +29,7 @@ updated: 2026-12-22
 - 预算：源码约 8 KB；远低于 120k token。
 - 单独运行：`node tools/verify-m1-scenarios.js SCN-0004`。
 - 删除测试：删除后两页只能读死数据，无法发起/终止/决策，运行能力整体消失；故保留独立数据层。
-- 已知偏差：旧后端/旧运行可能没有 run 图快照，详情才按当前工作流图回退；后端未提供暂停/恢复/节点重试/重跑/输入输出与 attempt 产品端点；client 文件/session 为只读代理，UI 不落库、不缓存、不推断状态；文件预览不含语法高亮；历史事件一次最多取 200 条，不向前翻页；初始资料上传进度依赖 XHR（`fetch` 拿不到），上传途中关闭页面可能让服务端留下未拿到 `inputId` 的孤儿（暂存无 TTL，需运维清理）；续跑由后端把同一 task 重开为下一 attempt，UI 只发无请求体的 POST，不感知 `attempt`；旧后端/旧运行可能缺 `RunDetail.graph`/`workflowName`/`expertName`，页面回退工作流/专家接口，数据层不做兜底；服务端分页按 `OQ-9` 暂缓，`list` 已透传 `limit/offset` 但页面固定取 200，`total` 仅作角标与空态参考。
+- 已知偏差：旧后端/旧运行可能没有 run 图快照，详情才按当前工作流图回退；后端未提供暂停/恢复/节点重试/重跑/输入输出与 attempt 产品端点；client 文件/session 为只读代理，UI 不落库、不缓存、不推断状态；文件预览的渲染（含代码高亮、行号与 Mermaid）由 `shared/file-preview` 与 `CMP-run-files` 负责，本服务只提供文本内容；文件 DTO 仍不含图片字节（图片待 `REQ-0044` 后端接口）；历史事件一次最多取 200 条，不向前翻页；初始资料上传进度依赖 XHR（`fetch` 拿不到），上传途中关闭页面可能让服务端留下未拿到 `inputId` 的孤儿（暂存无 TTL，需运维清理）；续跑由后端把同一 task 重开为下一 attempt，UI 只发无请求体的 POST，不感知 `attempt`；旧后端/旧运行可能缺 `RunDetail.graph`/`workflowName`/`expertName`，页面回退工作流/专家接口，数据层不做兜底；服务端分页按 `OQ-9` 暂缓，`list` 已透传 `limit/offset` 但页面固定取 200，`total` 仅作角标与空态参考。
 
 ## 1 端点映射
 

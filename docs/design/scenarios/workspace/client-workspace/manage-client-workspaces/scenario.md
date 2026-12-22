@@ -5,12 +5,12 @@ status: verified
 flow: client-workspace
 scenario: SCN-0029
 execution: playwright
-updated: 2026-12-20
+updated: 2026-12-22
 ---
 
 # SCN-0029 客户端工作区注册、目录浏览与文件查看
 
-> 状态：verified（2026-12-20）。历史工序与交互设计见 `history/works/2026-12-19-client-workspaces/interaction-design.md`。
+> 状态：verified（2026-12-22）。需求：`REQ-0040` / `REQ-0043`。历史工序与交互设计见 `history/works/2026-12-19-client-workspaces/interaction-design.md`。
 
 ## 入口
 
@@ -23,10 +23,10 @@ updated: 2026-12-20
 1. 工作区页先读 `/harnesses?limit=200` 得到可选的已绑定 `clientId` 节点；未选择客户端节点时不展示任何工作区、不调 `API-63`；选择后只读取该 client 的 `GET /clients/{clientId}/workspaces`，不加载其他 client、不提供「全部客户端」。切换 client 时清空搜索与上一个 client 的列表；可按当前 client 的名称/路径搜索。
 2. 选中 client 后，选中头提供「浏览该节点目录」；顶部「手动登记」弹窗锁定当前 client，填写名称与绝对路径后登记，未选 client 或无已绑定 client 时不可用并说明原因。登记成功后刷新当前 client 列表；重复名称/路径按 `409 workspace_conflict` 的 `details.field` 显示字段错误。
 3. 目录浏览：未带 `path` 时调用 `GET /clients/{clientId}/files` 取 home；带 `path` 时进入该路径；点击目录逐层进入，支持「主目录」、面包屑/绝对路径跳转与刷新；列出 `entries` 的名称、类型、大小/时间，`truncated` 时显示「目录条目超过 2000 条，仅显示前 2000 条」。
-4. 文件查看：点击文本文件调用 `GET /clients/{clientId}/files/content?path=<绝对路径>`；Markdown 按 Markdown 渲染，其他文本按代码/纯文本展示，二进制只显示元数据与「二进制文件，暂不支持预览」，`truncated` 时提示已截断。文件视图提供「全屏阅读」：100% 视口、文件列表可折叠、Esc 只退出阅读层，行为与 `CMP-run-files` 一致。
+4. 文件查看：点击文本文件调用 `GET /clients/{clientId}/files/content?path=<绝对路径>`；Markdown 按 Markdown 渲染（`mermaid` 围栏异步渲染为图），其他文本按带行号栏的代码预览展示并由按需加载的 highlight.js 高亮，`.mmd`/`.mermaid` 文件直接渲染 Mermaid，未知语言与纯文本保持原文；Mermaid 语法/加载失败时保留源码并提示；二进制只显示元数据与「二进制文件，暂不支持预览」，`truncated` 时提示已截断。文件视图提供「全屏阅读」：100% 视口、文件列表可折叠、Esc 只退出阅读层，行为与 `CMP-run-files` 一致。
 5. 新建目录：对当前目录输入一级目录名，`POST /clients/{clientId}/directories`，不递归、不覆盖；成功后刷新并进入新目录。登记当前目录：路径不是已登记记录时打开名称弹窗，名称默认取目录名，`POST /clients/{clientId}/workspaces` 成功后更新「已登记」状态；路径已经登记时只显示所属工作区名称，不重复提交。
 6. 解除登记：在注册列表对记录二次确认，`DELETE /clients/{clientId}/workspaces/{workspaceId}` 成功后从列表移除；提示明确「只解除登记，不删除 client 上的目录；运行和实例仍保留原路径」，表单/列表失败后按服务端响应提示，不本地猜测删除结果。
-7. 失败路径：client 未连接或未声明 `workspace-files` 时显示明确「未连接/未开启能力」状态，不能显示为空目录；`403 file_permission_denied`、`404 file_not_found`、`404 parent_not_found`、`409 path_exists`、`415 unsupported_file` 等分别显示错误，`workspace-files` 能力不满足时注册列表与手动登记仍可用；`API-63`–`API-65` 不因 client 离线而不可用。
+7. 失败路径：client 未连接或未声明 `workspace-files` 时显示明确「未连接/未开启能力」状态，不能显示为空目录；`403 file_permission_denied`、`404 file_not_found`、`404 parent_not_found`、`409 path_exists`、`415 unsupported_file` 等分别显示错误，`workspace-files` 能力不满足时注册列表与手动登记仍可用；`API-63`–`API-65` 不因 client 离线而不可用。Mermaid 语法错误或高亮/图库加载失败时保留源码并提示，不抛页面错误，不影响再次选择其他文件。
 
 ## 不可变引用
 
@@ -34,12 +34,12 @@ updated: 2026-12-20
 - `Workspace` / `WorkspaceDirectoryListing` / `WorkspaceFileContent` 的 DTO 字段与 `truncated` 语义；不向 DTO 添加页面推导字段。
 - `client` 文件面要求已 poll 且声明 `workspace-files`；文件内容不落盘、页面不持久化、不直连 client。
 - 工作区页同一时刻只查看一个 client；未选 client 不请求 `API-63`，选择切换不得保留上一个 client 的列表；不提供跨 client 汇总，不要求后端聚合端点。
-- 文件预览与全屏阅读的既有不变量（`CMP-run-files` 的 `SCN-0021` 行为）：只读、二进制/截断/2000 条提示、Esc 只退阅读层；不新增文件编辑、下载或终端入口。
+- 文件预览与全屏阅读的既有不变量（`CMP-run-files` 的 `SCN-0021` 行为）：只读、二进制/截断/2000 条提示、Esc 只退阅读层；不新增文件编辑、下载或终端入口；代码高亮/Mermaid 只消费现有 `content`，不新增文件接口或 DTO。
 - 不改变 `CMP-workspaces` 的隐藏 MOCK 演示页与 `SCN-0010` 的现有断言；新页面不复用 `MOCK` 数据。
 
 ## 测试
 
-执行层：Playwright WebKit + fake B1 测试替身；`node tools/verify-client-workspaces.js SCN-0029`。最近一次执行：2026-12-20，5/5 通过。
+执行层：Playwright WebKit + fake B1 测试替身；`node tools/verify-client-workspaces.js SCN-0029`。最近一次执行：2026-12-22，7/7 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
@@ -48,3 +48,5 @@ updated: 2026-12-20
 | SCN-0029-T3 | 正 | 新建一级目录后刷新并进入；登记当前目录成功并提示已登记；重复名称/路径按字段显示冲突且不写入；解除登记二次确认后记录消失，提示不删除目录 | `tools/verify-client-workspaces.js#scn0029T3` |
 | SCN-0029-T4 | 正 | 文件/目录区在 client 离线、无 `workspace-files` 能力、权限不足、文件不存在、父目录缺失、目录已存在时分别显示对应错误，不显示为空目录；地址栏非法路径不发请求 | `tools/verify-client-workspaces.js#scn0029T4` |
 | SCN-0029-T5 | 反 | client 离线或能力缺失时，当前 client 的工作区列表、解除登记与手动登记仍可用，登记不依赖 client 在线；未绑定 client 的节点不出现在选择器；目录浏览失败不影响列表与页面内其他操作 | `tools/verify-client-workspaces.js#scn0029T5` |
+| SCN-0029-T6 | 正 | 代码文件显示 hljs 高亮与行号；Markdown `mermaid` 围栏与独立 `.mmd` 文件渲染 SVG；Markdown 代码块高亮 | `tools/verify-client-workspaces.js#scn0029T6` |
+| SCN-0029-T7 | 反 | Mermaid 语法错误保留源码并显示错误且不留下 SVG；纯文本预览不因高亮库加载而报错 | `tools/verify-client-workspaces.js#scn0029T7` |

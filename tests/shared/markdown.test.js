@@ -35,6 +35,14 @@ test('代码块整体转义，语言类名白名单化', () => {
   assert.ok(!html.includes('<b>'));
 });
 
+test('MERMAID 围栏输出渲染占位并保留源码转义', () => {
+  const html = renderMarkdown('```MERMAID\nflowchart TD\n  A["<b>"] --> B["x"]\n```');
+  assert.match(html, /<div class="md-mermaid" data-mermaid>/);
+  assert.match(html, /<pre class="md-code md-mermaid-src"><code class="lang-mermaid">/);
+  assert.ok(html.includes('flowchart TD'));
+  assert.ok(!html.includes('<b>'));
+});
+
 test('链接只放行安全协议', () => {
   assert.match(renderInline('[报告](https://example.com/a)'), /<a href="https:\/\/example.com\/a" target="_blank" rel="noopener noreferrer">报告<\/a>/);
   assert.equal(renderInline('[点我](javascript:alert(1))'), '点我');

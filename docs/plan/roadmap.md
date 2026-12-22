@@ -44,6 +44,7 @@ updated: 2026-12-22
 | M31 | 客户端节点绑定与工作区管理：节点独立详情、client 绑定、live 工作区注册与目录浏览、发起运行已登记工作区选择 | 已完成（2026-12-20；SCN-0028 5/5、SCN-0029 5/5、SCN-0030 4/4、`npm test` 通过；真实 dev 环境走查通过并清理） | `REQ-0040` / `REQ-0041` / `SCN-0028`–`SCN-0030` / `history/works/2026-12-19-client-workspaces/` |
 
 | M32 | 同工作区多运行排队与人工等待调度（UI）：`queued` 活动态、排队横幅与轮询、确认/续跑排队提示、`waiting_resume` 文案更新与旧 `run_conflict` 映射移除 | 已完成（2026-12-22；SCN-0004 32/32、`tests/shared` 7/7、`npm run test:gate` 通过） | `REQ-0042` / `SCN-0004` / `history/works/2026-12-22-workspace-run-scheduling/` |
+| M33 | 文件预览代码高亮、行号与 Mermaid：共享预览增强、运行文件与客户端工作区接入、highlight.js/mermaid 依赖准入 | 已完成（2026-12-22；SCN-0021 17/17、SCN-0029 7/7、依赖/文档/场景门禁通过） | `REQ-0043` / `SCN-0021` / `SCN-0029` / `history/works/2026-12-22-file-preview-rendering/` |
 
 > **M1 追溯与验收（2026-10-23 用户要求）**：10 个页面组件已补 `REQ-0002..0011` + M1 场景，组件 frontmatter 反查、`check-docs` 强制。`tools/verify-m1-scenarios.js` 覆盖 10 场景 × 3 正 1 反，40/40 通过；SCN 转 `verified`、REQ 转 `delivered`，R7/R10 关闭。详见 `history/works/2026-10-23-m1-scenario-verification/result.md`。
 
@@ -67,3 +68,4 @@ updated: 2026-12-22
 - `works/2026-10-27-skill-package`：Skill 包形态重构（`REQ-0015`；对齐 B1 v1 契约，施工中）。
 - `works/2026-10-30-workflow-ui`：工作流两页同源接入（`REQ-0016` / `REQ-0017`；实现、fake + 真实写路径与文档已收口，存量测试数据清理待确认）。
 - `works/2026-11-12-list-pagination-proposal`：列表分页统一提案（旁路，待裁；无代码改动，裁定后转 REQ/SCN）。
+- `works/2026-12-22-image-preview-proposal`：文件预览图片读取后端提案（`REQ-0044`；等待后端实现，前端另开工序）。

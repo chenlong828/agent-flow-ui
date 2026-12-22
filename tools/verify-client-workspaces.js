@@ -34,6 +34,9 @@ function seedFiles(clientId) {
     files: {
       [APP + '/README.md']: { content: '# App\n\nreadme first\n' },
       [APP + '/index.ts']: { content: "export const x = 1;\n" },
+      [APP + '/flow.md']: { content: '# 预览示例\n\n```mermaid\nflowchart TD\n  A[读取文件] --> B[渲染]\n```\n\n```ts\nconst answer: number = 42;\n```\n' },
+      [APP + '/diagram.mmd']: { content: 'sequenceDiagram\n  User->>Preview: 打开 diagram.mmd\n' },
+      [APP + '/broken.mmd']: { content: 'flowchart TD\n  A[未闭合' },
       [APP + '/logo.png']: { content: 'png', binary: true, sizeBytes: 2048 },
       [APP + '/big.log']: { content: 'line 1\n', truncated: true, sizeBytes: 2097152 },
       [SRC + '/main.ts']: { content: "import './index';\n" }
@@ -510,6 +513,52 @@ async function scn0029T5(browser) {
   } finally { await page.close(); }
 }
 
+async function scn0029T6(browser) {
+  const ctx = await openExplorer(browser, 'clientId=' + CLIENT + '&path=' + encodeURIComponent(APP), setupBound);
+  const page = ctx.page;
+  try {
+    await page.waitForSelector('.rf-item');
+    await page.locator('.rf-item', { hasText: 'index.ts' }).click();
+    await page.waitForSelector('.rf-code code.hljs');
+    await page.waitForSelector('.rf-code .hljs-keyword');
+    assert.equal(await page.locator('.rf-gutter').textContent(), '1\n2');
+
+    await page.locator('.rf-item', { hasText: 'flow.md' }).click();
+    await page.waitForSelector('.md-mermaid[data-mermaid-state="done"] svg');
+    await page.waitForSelector('.md-body pre.md-code code.hljs');
+
+    await page.locator('.rf-item', { hasText: 'diagram.mmd' }).click();
+    await page.waitForSelector('.rf-mermaid[data-mermaid-state="done"] svg');
+    assert.equal((await page.locator('.rf-lang').innerText()).trim(), 'mermaid');
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+async function scn0029T7(browser) {
+  const ctx = await openExplorer(browser, 'clientId=' + CLIENT + '&path=' + encodeURIComponent(APP), setupBound);
+  const page = ctx.page;
+  try {
+    await page.waitForSelector('.rf-item');
+    await page.locator('.rf-item', { hasText: 'broken.mmd' }).click();
+    await page.waitForSelector('[data-mermaid-state="error"]');
+    assert.match(await page.locator('.mermaid-error').innerText(), /Mermaid 图语法错误/);
+    assert.match(await page.locator('.md-mermaid-src').innerText(), /flowchart TD/);
+    assert.equal(await page.locator('.md-mermaid svg').count(), 0);
+
+    await page.locator('.rf-item', { hasText: 'big.log' }).click();
+    await page.waitForSelector('.rf-code code[data-lang="text"]');
+    await page.waitForFunction(function () {
+      const code = document.querySelector('.rf-code code');
+      return code && code.dataset.hlState === 'plain';
+    });
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
 /* ----------------------------- SCN-0030 ----------------------------- */
 async function scn0030T1(browser) {
   const ctx = await openInstances(browser, setupRun);
@@ -672,6 +721,8 @@ const CASES = [
   ['SCN-0029-T3', scn0029T3],
   ['SCN-0029-T4', scn0029T4],
   ['SCN-0029-T5', scn0029T5],
+  ['SCN-0029-T6', scn0029T6],
+  ['SCN-0029-T7', scn0029T7],
   ['SCN-0030-T1', scn0030T1],
   ['SCN-0030-T2', scn0030T2],
   ['SCN-0030-T3', scn0030T3],

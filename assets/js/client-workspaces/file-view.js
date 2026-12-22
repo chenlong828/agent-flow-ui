@@ -10,6 +10,7 @@ import { listDirectory, readFile, errorText } from './data.js';
 import { joinPath, pathSegments } from './paths.js';
 import {
   directoryTruncatedNoteHtml,
+  enhanceFilePreview,
   filePreviewBodyHtml,
   filePreviewHeadHtml,
   filePreviewNoteHtml,
@@ -222,6 +223,7 @@ function renderPreview(ctx) {
   if (!file) return;
   ctx.els.preview.innerHTML = filePreviewHeadHtml(file, state.selected.name) +
     filePreviewNoteHtml(file) + filePreviewBodyHtml(file);
+  enhanceFilePreview(ctx.els.preview);
 }
 
 async function loadDirectory(ctx) {

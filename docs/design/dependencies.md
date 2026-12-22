@@ -2,7 +2,7 @@
 layer: design
 module: global
 status: current
-updated: 2026-11-18
+updated: 2026-12-22
 ---
 
 # 第三方运行时依赖与开发工具准入
@@ -84,7 +84,7 @@ updated: 2026-11-18
 
 ## 6 已登记依赖（机读）
 
-> `check-deps.js` 读取此 JSON 块；当前已登记 1 条第三方运行时依赖（`DEP-0001`）与 1 条开发工具（`oxlint`）。
+> `check-deps.js` 读取此 JSON 块；当前已登记 3 条第三方运行时依赖（`DEP-0001`–`DEP-0003`）与 1 条开发工具（`oxlint`）。
 
 ```json
 {
@@ -107,6 +107,28 @@ updated: 2026-11-18
       "gzipKb": 177.6,
       "pages": [],
       "note": "Milkdown 只在 Skill 专门页按需动态加载，查看态与编辑态共用"
+    },
+    {
+      "id": "DEP-0002",
+      "name": "highlight.js",
+      "version": "11.13.0",
+      "license": "BSD-3-Clause",
+      "path": "assets/vendor/highlight.js/11.13.0/highlight.min.js",
+      "sha256": "06304a5de1d3fa5b5d4029e6036b083d061e9f023f27e1ee9cc03a504fa92aba",
+      "gzipKb": 45.4,
+      "pages": [],
+      "note": "文件预览的代码高亮；仅在渲染代码文件或代码块时由 shared/syntax-highlight 动态加载，不进入首屏"
+    },
+    {
+      "id": "DEP-0003",
+      "name": "mermaid",
+      "version": "13.0.0",
+      "license": "MIT",
+      "path": "assets/vendor/mermaid/13.0.0/mermaid.min.js",
+      "sha256": "bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5",
+      "gzipKb": 916.1,
+      "pages": [],
+      "note": "文件预览的 Mermaid 图；仅在 Markdown 含 mermaid 围栏或预览 .mmd/.mermaid 文件时由 shared/mermaid-render 动态加载，不进入首屏；单依赖超过 500 KiB 观测阈值，按需加载取舍"
     }
   ]
 }

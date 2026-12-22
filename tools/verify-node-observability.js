@@ -894,6 +894,67 @@ async function scn0021T15(browser) {
   }
 }
 
+/* T16：代码高亮 + 行号；Markdown mermaid 围栏与独立 .mmd 文件渲染 */
+async function scn0021T16(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  try {
+    await openNode(page, 'n1');
+    await clickTab(page, 'files');
+    await page.waitForSelector('.modal-screen .rf-item');
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'main.ts' }).click();
+    await page.waitForSelector('.modal-screen .rf-code code.hljs');
+    await page.waitForSelector('.modal-screen .rf-code .hljs-keyword');
+    assert.equal(await page.locator('.modal-screen .rf-gutter').textContent(), '1\n2\n3\n4');
+    assert.match(await page.locator('.modal-screen .rf-code').innerText(), /export function hello/);
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'flow.md' }).click();
+    await page.waitForSelector('.modal-screen .md-mermaid[data-mermaid-state="done"] svg');
+    await page.waitForSelector('.modal-screen .md-body pre.md-code code.hljs');
+    assert.match(await page.locator('.modal-screen .md-body .hljs-keyword').first().innerText(), /const/);
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'diagram.mmd' }).click();
+    await page.waitForSelector('.modal-screen .rf-mermaid[data-mermaid-state="done"] svg');
+    assert.equal((await page.locator('.modal-screen .rf-lang').innerText()).trim(), 'mermaid');
+    assert.match(await page.locator('.modal-screen .rf-preview').innerText(), /打开 diagram\.mmd/);
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+/* T17：Mermaid 语法错误保留源码并提示；纯文本预览不因高亮加载而报错 */
+async function scn0021T17(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  try {
+    await openNode(page, 'n1');
+    await clickTab(page, 'files');
+    await page.waitForSelector('.modal-screen .rf-item');
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'broken.mmd' }).click();
+    await page.waitForSelector('.modal-screen [data-mermaid-state="error"]');
+    assert.match(await page.locator('.modal-screen .mermaid-error').innerText(), /Mermaid 图语法错误/);
+    assert.match(await page.locator('.modal-screen .md-mermaid-src').innerText(), /flowchart TD/);
+    assert.match(await page.locator('.modal-screen .md-mermaid-src').innerText(), /A\[未闭合/);
+    assert.equal(await page.locator('.modal-screen .md-mermaid svg').count(), 0, '语法错误不应留下空图或半成品 SVG');
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'big.log' }).click();
+    await page.waitForSelector('.modal-screen .rf-code code[data-lang="text"]');
+    await page.waitForFunction(function () {
+      const code = document.querySelector('.modal-screen .rf-code code');
+      return code && code.dataset.hlState === 'plain';
+    });
+    assert.match(await page.locator('.modal-screen .rf-gutter').textContent(), /^1\n2\n3/);
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
 const TESTS = [
   ['SCN-0021-T1', '正', '页头任务文件与节点四 Tab、文件根切换与 Markdown', scn0021T1],
   ['SCN-0021-T2', '正', '代码/二进制/截断、目录懒加载与跨 Tab 保持', scn0021T2],
@@ -909,7 +970,9 @@ const TESTS = [
   ['SCN-0021-T12', '正', '执行会话概览紧凑化，宽/窄屏六项指标可见', scn0021T12],
   ['SCN-0021-T13', '反', '提示词接口失败重试；专家删除只显示快照名', scn0021T13],
   ['SCN-0021-T14', '正', '节点文件全窗口阅读：100% 视口、滚动保持、列表折叠与 Esc 只退阅读层', scn0021T14],
-  ['SCN-0021-T15', '反', '二进制/未选中无入口；页头入口不重取目录；关闭弹层清理阅读态', scn0021T15]
+  ['SCN-0021-T15', '反', '二进制/未选中无入口；页头入口不重取目录；关闭弹层清理阅读态', scn0021T15],
+  ['SCN-0021-T16', '正', '代码高亮与行号；Markdown mermaid 围栏与 .mmd 文件渲染', scn0021T16],
+  ['SCN-0021-T17', '反', 'Mermaid 语法错误保留源码并提示；纯文本预览不因高亮报错', scn0021T17]
 ];
 
 (async () => {

@@ -9,6 +9,7 @@ import { DF } from '../../ui.js';
 import { createRunData, errorText } from '../data.js';
 import {
   directoryTruncatedNoteHtml,
+  enhanceFilePreview,
   filePreviewBodyHtml,
   filePreviewHeadHtml,
   filePreviewNoteHtml,
@@ -363,6 +364,7 @@ function renderPreview(ctx) {
   if (!file) return;
   ctx.els.preview.innerHTML = filePreviewHeadHtml(file, dirName(state.selected.path)) +
     filePreviewNoteHtml(file) + filePreviewBodyHtml(file);
+  enhanceFilePreview(ctx.els.preview);
 }
 
 function bindEvents(ctx) {
