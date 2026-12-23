@@ -64,6 +64,11 @@ export function readFile(clientId, path, opts) {
   });
 }
 
+/** 只拼原始图片 URL；由浏览器直接加载，不在本层读取图片字节。 */
+export function fileRawUrl(clientId, path) {
+  return clientPath(clientId) + '/files/raw' + pathQuery(path);
+}
+
 export function createDirectory(clientId, path, opts) {
   opts = opts || {};
   return request({

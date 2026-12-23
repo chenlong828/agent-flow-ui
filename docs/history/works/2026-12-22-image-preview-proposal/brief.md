@@ -1,8 +1,8 @@
 ---
-layer: works
+layer: history
 module: global
-status: active
-updated: 2026-12-22
+status: frozen
+updated: 2026-12-23
 procedure: 2026-12-22-image-preview-proposal
 level: P2
 ---
@@ -29,7 +29,7 @@ level: P2
 | ID | 类型 | 组件 | 状态 | 装载清单 |
 |---|---|---|---|---|
 | T-0044-01 | design | `CMP-run-files` / `CMP-client-workspaces`（消费方） | 已完成（2026-12-22） | 提案：`proposal.md`；现状：`API-49` / `API-67` 契约与 UI 预览规则 |
-| T-0044-02 | verify | 后端 | 待后端 | 后端实现并验证后，前端另开工序实现图片预览 |
+| T-0044-02 | verify | 后端 | 已完成（2026-12-23） | 编排侧 `API-69`/`API-70` 与 client `O-12`/`W-04`、`file-preview-images` 已实现；交接见 `agent-flow-orchaster/docs/works/2026-12-23-image-preview/ui-handoff.md` |
 
 ## 验收标准
 

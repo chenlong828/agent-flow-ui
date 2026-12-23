@@ -362,8 +362,12 @@ function renderPreview(ctx) {
   }
   const file = state.file;
   if (!file) return;
+  const imageUrl = ctx.data.fileRawUrl(ctx.runId, {
+    root: state.root,
+    path: file.path || (state.selected && state.selected.path)
+  });
   ctx.els.preview.innerHTML = filePreviewHeadHtml(file, dirName(state.selected.path)) +
-    filePreviewNoteHtml(file) + filePreviewBodyHtml(file);
+    filePreviewNoteHtml(file) + filePreviewBodyHtml(file, { imageUrl });
   enhanceFilePreview(ctx.els.preview);
 }
 

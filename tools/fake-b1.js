@@ -4,6 +4,7 @@
  * 让 M1 场景断言 MOCK 中的业务结果，不进入生产代码。
  */
 
+import fs from 'node:fs';
 import { MOCK } from '../assets/js/mock-data.js';
 import { EXPERT_CREATE_FIELDS, EXPERT_PATCH_FIELDS, EXPERT_WRITE_FIELDS } from './expert-payload.mjs';
 import {
@@ -20,6 +21,9 @@ const SEED = {};
 for (const k of Object.keys(MOCK)) {
   if (typeof MOCK[k] !== 'function') SEED[k] = structuredClone(MOCK[k]);
 }
+
+/* 真实 2×2 PNG；文件读取与测试样本来自上游 image-preview fixtures。 */
+const PIXEL_PNG = fs.readFileSync(new URL('../tests/fixtures/images/pixel.png', import.meta.url));
 
 
   var KIND = { '容器': 'container', '服务器': 'server', '台式机': 'desktop', '笔记本': 'laptop' };
@@ -288,7 +292,12 @@ for (const k of Object.keys(MOCK)) {
           fakeEntry('flow.md', 'flow.md', 'file', 400, 'text/markdown; charset=utf-8', 'markdown'),
           fakeEntry('diagram.mmd', 'diagram.mmd', 'file', 180, 'text/plain; charset=utf-8', null),
           fakeEntry('broken.mmd', 'broken.mmd', 'file', 80, 'text/plain; charset=utf-8', null),
-          fakeEntry('logo.png', 'logo.png', 'file', 2048, 'image/png', null),
+          fakeEntry('logo.png', 'logo.png', 'file', 73, null, null, false),
+          fakeEntry('not-image.png', 'not-image.png', 'file', 33, null, null, false),
+          fakeEntry('huge.png', 'huge.png', 'file', 8388609, null, null, false),
+          fakeEntry('upgrade.png', 'upgrade.png', 'file', 73, null, null, false),
+          fakeEntry('missing.png', 'missing.png', 'file', 73, null, null, false),
+          fakeEntry('archive.zip', 'archive.zip', 'file', 127, null, null, false),
           fakeEntry('big.log', 'big.log', 'file', 2097152, 'text/plain; charset=utf-8', 'text')
         ],
         'src': [fakeEntry('index.ts', 'src/index.ts', 'file', 120, 'text/typescript; charset=utf-8', 'typescript')]
@@ -355,8 +364,12 @@ for (const k of Object.keys(MOCK)) {
         truncated: false, reason: null
       }) };
     }
-    if (path === 'logo.png') {
-      return { status: 200, body: Object.assign(base, { name: 'logo.png', sizeBytes: 2048, contentType: 'image/png', language: null, content: null, truncated: false, reason: 'binary' }) };
+    if (path === 'logo.png' || path === 'not-image.png' || path === 'huge.png' || path === 'upgrade.png' || path === 'missing.png') {
+      const sizes = { 'logo.png': 73, 'not-image.png': 33, 'huge.png': 8388609, 'upgrade.png': 73, 'missing.png': 73 };
+      return { status: 200, body: Object.assign(base, { name: path, sizeBytes: sizes[path], contentType: 'application/octet-stream', language: null, content: null, truncated: false, reason: 'binary' }) };
+    }
+    if (path === 'archive.zip') {
+      return { status: 200, body: Object.assign(base, { name: 'archive.zip', sizeBytes: 127, contentType: 'application/octet-stream', language: null, content: null, truncated: false, reason: 'binary' }) };
     }
     if (path === 'big.log') {
       return { status: 200, body: Object.assign(base, {
@@ -366,6 +379,43 @@ for (const k of Object.keys(MOCK)) {
       }) };
     }
     return notFound();
+  }
+  function imageResponse(name, bytes, mime) {
+    return {
+      status: 200,
+      body: bytes,
+      headers: {
+        'Content-Type': mime,
+        'Content-Length': String(bytes.length),
+        'Content-Disposition': "inline; filename*=UTF-8''" + encodeURIComponent(name),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff'
+      }
+    };
+  }
+  function fileRawResult(run, query) {
+    var root = query.root === 'workspace' ? 'workspace' : 'task-space';
+    var path = query.path || '';
+    if (path.indexOf('..') >= 0) {
+      return { status: 400, body: { error: { code: 'path_escape', message: '路径非法' } } };
+    }
+    if (run.filesError) {
+      return { status: run.filesError.status, body: { error: { code: run.filesError.code, message: run.filesError.message || run.filesError.code } } };
+    }
+    if (root !== 'task-space') {
+      return { status: 404, body: { error: { code: 'file_not_found', message: '文件不存在' } } };
+    }
+    if (path === 'logo.png') return imageResponse('logo.png', PIXEL_PNG, 'image/png');
+    if (path === 'not-image.png') {
+      return { status: 415, body: { error: { code: 'unsupported_file', message: '不支持的图片格式', details: { reason: 'unsupported_image_format' } } } };
+    }
+    if (path === 'huge.png') {
+      return { status: 413, body: { error: { code: 'payload_too_large', message: '图片超过上限', details: { limit: 'preview_image_bytes', maxBytes: 8388608 } } } };
+    }
+    if (path === 'upgrade.png') {
+      return { status: 409, body: { error: { code: 'client_unsupported', message: '执行节点不支持图片预览', details: { capability: 'file-preview-images', reason: 'capability_missing' } } } };
+    }
+    return { status: 404, body: { error: { code: 'file_not_found', message: '文件不存在' } } };
   }
   function sessionStatus(node) {
     if (node.state === 'dispatched') return 'running';
@@ -615,6 +665,7 @@ for (const k of Object.keys(MOCK)) {
       if (run.filesError) {
         return Promise.resolve({ status: run.filesError.status, body: { error: { code: run.filesError.code, message: run.filesError.message || run.filesError.code } } });
       }
+      if (parts[3] === 'raw') return Promise.resolve(fileRawResult(run, query));
       if (parts[3] === 'content') return Promise.resolve(fileContentResult(run, query));
       return Promise.resolve(fileListingResult(run, query));
     }

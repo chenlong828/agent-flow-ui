@@ -65,6 +65,23 @@ async function setup() {
       res.end(body);
       return;
     }
+    if (url.pathname.endsWith('/files/raw')) {
+      if (url.searchParams.get('fail') === '1') {
+        res.writeHead(409, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end('{"error":{"code":"client_unsupported","message":"能力缺失","details":{"capability":"file-preview-images"}}}');
+        return;
+      }
+      const body = Buffer.from('PNG!');
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': String(body.length),
+        'Content-Disposition': "inline; filename*=UTF-8''logo.png",
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      res.end(body);
+      return;
+    }
     res.writeHead(404, { 'Content-Type': 'application/json' });
     res.end('{"error":{"code":"not_found","message":"upstream 404"}}');
   });
@@ -132,6 +149,41 @@ test('raw 流式透传 content-length / etag / x-checksum-sha256 / content-dispo
     assert.equal(res.headers['x-checksum-sha256'], 'abc');
     assert.equal(res.headers['content-disposition'], 'attachment; filename="s.zst"');
     assert.equal(await readChunks(res), 'raw!!');
+  } finally {
+    await close(ctx.bffServer);
+    await close(ctx.upstream);
+  }
+});
+
+test('运行文件与工作区图片 raw 走流式并透传图片响应头', async () => {
+  const ctx = await setup();
+  try {
+    const paths = [
+      '/api/v1/runs/r1/files/raw?root=task-space&path=logo.png',
+      '/api/v1/clients/client%2F1/files/raw?path=%2Fhome%2Fdev%2Flogo.png'
+    ];
+    for (const path of paths) {
+      const { res } = await get(ctx.base, path);
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.headers['content-type'], 'image/png');
+      assert.equal(res.headers['content-length'], '4');
+      assert.equal(res.headers['content-disposition'], "inline; filename*=UTF-8''logo.png");
+      assert.equal(res.headers['cache-control'], 'no-store');
+      assert.equal(res.headers['x-content-type-options'], 'nosniff');
+      assert.equal(await readChunks(res), 'PNG!');
+    }
+  } finally {
+    await close(ctx.bffServer);
+    await close(ctx.upstream);
+  }
+});
+
+test('图片 raw 的能力错误体原样返回，不吞成 502', async () => {
+  const ctx = await setup();
+  try {
+    const { res } = await get(ctx.base, '/api/v1/runs/r1/files/raw?root=task-space&path=logo.png&fail=1');
+    assert.equal(res.statusCode, 409);
+    assert.match(await readChunks(res), /client_unsupported/);
   } finally {
     await close(ctx.bffServer);
     await close(ctx.upstream);

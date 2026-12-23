@@ -255,6 +255,13 @@ function readFile(runId, opts) {
   });
 }
 
+/** 只拼原始图片 URL；由浏览器直接加载，不在本层读取图片字节。 */
+function fileRawUrl(runId, opts) {
+  opts = opts || {};
+  return BASE + '/runs/' + encodeURIComponent(runId) + '/files/raw' +
+    queryString({ root: opts.root, path: opts.path });
+}
+
 function listNodePrompts(runId, nodeId) {
   return request({
     method: 'GET',
@@ -307,6 +314,7 @@ export function createRunData() {
     sessionLogUrl: sessionLogUrl,
     listFiles: listFiles,
     readFile: readFile,
+    fileRawUrl: fileRawUrl,
     listNodePrompts: listNodePrompts,
     getSession: getSession,
     listSessionEvents: listSessionEvents,

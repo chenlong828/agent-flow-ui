@@ -1,8 +1,8 @@
 ---
-layer: works
+layer: history
 module: global
-status: active
-updated: 2026-12-22
+status: frozen
+updated: 2026-12-23
 ---
 
 # 后端提案：文件预览原始图片读取

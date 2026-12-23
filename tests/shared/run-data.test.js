@@ -21,6 +21,14 @@ test('session URL 构造器编码 runId/nodeId 并带 visit', () => {
   assert.equal(raw, '/api/v1/runs/r%2F1/nodes/n%201/session/raw?visit=1');
 });
 
+test('文件原始图片 URL 编码 runId 与相对路径', () => {
+  const runs = createRunData();
+  assert.equal(
+    runs.fileRawUrl('r/1', { root: 'workspace', path: 'reports/logo 1.png' }),
+    '/api/v1/runs/r%2F1/files/raw?root=workspace&path=reports%2Flogo+1.png'
+  );
+});
+
 test('节点提示词 URL 编码 runId/nodeId 并走 GET', async () => {
   const original = globalThis.fetch;
   let captured = null;

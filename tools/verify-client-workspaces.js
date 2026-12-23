@@ -8,6 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { startStaticServer, launchBrowser, openPage } from './test-harness.js';
 import { MOCK } from '../assets/js/mock-data.js';
 import { fakeB1 } from './fake-b1.js';
@@ -21,6 +22,7 @@ const HOME = '/home/dev';
 const PROJECTS = '/home/dev/projects';
 const APP = '/home/dev/projects/app';
 const SRC = '/home/dev/projects/app/src';
+const PIXEL_PNG = fs.readFileSync(new URL('../tests/fixtures/images/pixel.png', import.meta.url));
 let BASE = '';
 
 function noErrors(ctx) {
@@ -37,7 +39,10 @@ function seedFiles(clientId) {
       [APP + '/flow.md']: { content: '# 预览示例\n\n```mermaid\nflowchart TD\n  A[读取文件] --> B[渲染]\n```\n\n```ts\nconst answer: number = 42;\n```\n' },
       [APP + '/diagram.mmd']: { content: 'sequenceDiagram\n  User->>Preview: 打开 diagram.mmd\n' },
       [APP + '/broken.mmd']: { content: 'flowchart TD\n  A[未闭合' },
-      [APP + '/logo.png']: { content: 'png', binary: true, sizeBytes: 2048 },
+      [APP + '/logo.png']: { content: '', binary: true, bytes: PIXEL_PNG, mime: 'image/png', sizeBytes: PIXEL_PNG.length },
+      [APP + '/not-image.png']: { content: 'not an image', binary: true, bytes: Buffer.from('not an image'), mime: 'text/plain', sizeBytes: 12 },
+      [APP + '/locked.png']: { content: '', binary: true, bytes: PIXEL_PNG, mime: 'image/png', sizeBytes: PIXEL_PNG.length },
+      [APP + '/archive.zip']: { content: 'PK', binary: true, sizeBytes: 127 },
       [APP + '/big.log']: { content: 'line 1\n', truncated: true, sizeBytes: 2097152 },
       [SRC + '/main.ts']: { content: "import './index';\n" }
     }
@@ -343,7 +348,7 @@ async function scn0029T2(browser) {
     assert.equal((await page.locator('.rf-lang').innerText()).trim(), 'typescript');
     assert.match(await page.locator('.rf-pre').innerText(), /export const x/);
 
-    await page.locator('.rf-item', { hasText: 'logo.png' }).click();
+    await page.locator('.rf-item', { hasText: 'archive.zip' }).click();
     await page.waitForSelector('.rf-preview .rf-empty');
     assert.match(await page.locator('.rf-preview').innerText(), /二进制文件/);
     assert.equal(await page.locator('.rf-reader-open').isVisible(), false);
@@ -559,6 +564,56 @@ async function scn0029T7(browser) {
   }
 }
 
+async function scn0029T8(browser) {
+  const ctx = await openExplorer(browser, 'clientId=' + CLIENT + '&path=' + encodeURIComponent(APP), setupBound);
+  const page = ctx.page;
+  try {
+    await page.waitForSelector('.rf-item');
+    await page.locator('.rf-item', { hasText: 'logo.png' }).click();
+    await page.waitForSelector('.rf-image[data-image-state="done"] img');
+    const image = await page.locator('.rf-image img').evaluate(function (el) {
+      return { width: el.naturalWidth, height: el.naturalHeight, src: el.getAttribute('src') };
+    });
+    assert.equal(image.width, 2);
+    assert.equal(image.height, 2);
+    assert.match(image.src, /\/api\/v1\/clients\/client-stub-01\/files\/raw\?path=%2Fhome%2Fdev%2Fprojects%2Fapp%2Flogo\.png$/);
+    assert.equal(await page.locator('.rf-reader-open').isVisible(), false, '图片不在本次全屏阅读范围内');
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+async function scn0029T9(browser) {
+  const ctx = await openExplorer(browser, 'clientId=' + CLIENT + '&path=' + encodeURIComponent(APP), setupBound);
+  const page = ctx.page;
+  try {
+    await page.waitForSelector('.rf-item');
+    await page.locator('.rf-item', { hasText: 'not-image.png' }).click();
+    await page.waitForSelector('[data-image-state="error"]');
+    assert.match(await page.locator('.rf-image-error').innerText(), /不支持的图片格式/);
+
+    const lockedFailure = {
+      context: APP + '/locked.png',
+      status: 403,
+      code: 'workspace_files_disabled',
+      message: '工作区文件面未开启'
+    };
+    /* img 首次失败后，前端会再取一次错误响应做诊断；测试里把两次请求都注入同一错误。 */
+    fakeB1.failNextClientOp('raw', lockedFailure);
+    fakeB1.failNextClientOp('raw', lockedFailure);
+    await page.locator('.rf-item', { hasText: 'locked.png' }).click();
+    await page.waitForSelector('[data-image-state="error"]');
+    assert.match(await page.locator('.rf-image-error').innerText(), /工作区文件面未开启/);
+
+    await page.locator('.rf-item', { hasText: 'logo.png' }).click();
+    await page.waitForSelector('[data-image-state="done"] img');
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
 /* ----------------------------- SCN-0030 ----------------------------- */
 async function scn0030T1(browser) {
   const ctx = await openInstances(browser, setupRun);
@@ -723,6 +778,8 @@ const CASES = [
   ['SCN-0029-T5', scn0029T5],
   ['SCN-0029-T6', scn0029T6],
   ['SCN-0029-T7', scn0029T7],
+  ['SCN-0029-T8', scn0029T8],
+  ['SCN-0029-T9', scn0029T9],
   ['SCN-0030-T1', scn0030T1],
   ['SCN-0030-T2', scn0030T2],
   ['SCN-0030-T3', scn0030T3],

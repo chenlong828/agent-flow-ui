@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   listWorkspaces, registerWorkspace, unregisterWorkspace, listDirectory, readFile,
-  createDirectory, errorText, workspaceConflictField
+  createDirectory, fileRawUrl, errorText, workspaceConflictField
 } from '../../assets/js/client-workspaces/data.js';
 import {
   isValidAbsolutePosixPath, isValidDirectoryName, joinPath, basename, pathSegments
@@ -48,6 +48,10 @@ test('工作区读写 URL 与请求体按 clientId/workspaceId 编码', async ()
   assert.equal(calls[5].url, '/api/v1/clients/client%2F1/files/content?path=%2Fhome%2Fdev%2FREADME.md');
   assert.equal(calls[6].url, '/api/v1/clients/client%2F1/directories');
   assert.deepEqual(JSON.parse(calls[6].body), { path: '/home/dev/new' });
+  assert.equal(
+    fileRawUrl('client/1', '/home/dev/logo 1.png'),
+    '/api/v1/clients/client%2F1/files/raw?path=%2Fhome%2Fdev%2Flogo%201.png'
+  );
 });
 
 test('错误文案覆盖客户端能力、冲突、文件系统与超时', () => {

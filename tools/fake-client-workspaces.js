@@ -133,6 +133,7 @@ function routeKind(method, parts) {
   if (parts[2] === 'workspaces' && parts.length === 4 && method === 'DELETE') return 'unregister';
   if (parts[2] === 'files' && parts.length === 3 && method === 'GET') return 'browse';
   if (parts[2] === 'files' && parts[3] === 'content' && parts.length === 4 && method === 'GET') return 'read';
+  if (parts[2] === 'files' && parts[3] === 'raw' && parts.length === 4 && method === 'GET') return 'raw';
   if (parts[2] === 'directories' && parts.length === 3 && method === 'POST') return 'mkdir';
   return null;
 }
@@ -234,6 +235,27 @@ function handleFiles(method, clientId, parts, query, body) {
       }
     };
   }
+  if (parts.length === 4 && parts[3] === 'raw' && method === 'GET') {
+    if (!hasPathParam || !rawPath) return err(400, 'validation_error', '缺少路径');
+    if (!pathValid(rawPath)) return err(400, 'validation_error', '路径不合法');
+    if (fs.dirs.has(rawPath)) return err(415, 'unsupported_file', '目标是目录');
+    const file = fs.files.get(rawPath);
+    if (!file) return err(404, 'file_not_found', '文件不存在');
+    if (!file.bytes || !file.mime || !String(file.mime).startsWith('image/')) {
+      return err(415, 'unsupported_file', '不支持的图片格式', { reason: 'unsupported_image_format' });
+    }
+    return {
+      status: 200,
+      body: file.bytes,
+      headers: {
+        'Content-Type': file.mime,
+        'Content-Length': String(file.bytes.length),
+        'Content-Disposition': "inline; filename*=UTF-8''" + encodeURIComponent(baseName(rawPath)),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff'
+      }
+    };
+  }
   if (parts.length === 3 && parts[2] === 'directories' && method === 'POST') {
     if (!body || typeof body.path !== 'string' || !pathValid(body.path)) {
       return err(400, 'validation_error', '路径不合法');
@@ -252,6 +274,7 @@ function handleFiles(method, clientId, parts, query, body) {
 function operationFor(method, parts) {
   if (parts[2] === 'files' && parts.length === 3) return 'browse';
   if (parts[2] === 'files' && parts[3] === 'content') return 'read';
+  if (parts[2] === 'files' && parts[3] === 'raw') return 'raw';
   if (parts[2] === 'directories') return 'mkdir';
   if (parts[2] === 'workspaces' && parts.length === 4) return 'unregister';
   if (parts[2] === 'workspaces' && method === 'POST') return 'register';
@@ -311,7 +334,9 @@ export function seedClientFs(clientId, spec) {
       sizeBytes: raw.sizeBytes != null ? raw.sizeBytes : Buffer.byteLength(content, 'utf8'),
       modifiedAt: raw.modifiedAt || DEFAULT_MODIFIED_AT,
       binary: raw.binary === true,
-      truncated: raw.truncated === true
+      truncated: raw.truncated === true,
+      bytes: Buffer.isBuffer(raw.bytes) ? raw.bytes : null,
+      mime: typeof raw.mime === 'string' ? raw.mime : null
     });
   });
   filesystems.set(clientId, { home, dirs, files });

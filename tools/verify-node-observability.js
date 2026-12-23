@@ -285,7 +285,7 @@ async function scn0021T2(browser) {
     assert.equal((await page.locator('.modal-screen .rf-lang').innerText()).trim(), 'typescript');
     assert.match(await page.locator('.modal-screen .rf-pre').innerText(), /export function hello/);
 
-    await page.locator('.modal-screen .rf-item', { hasText: 'logo.png' }).click();
+    await page.locator('.modal-screen .rf-item', { hasText: 'archive.zip' }).click();
     await page.waitForSelector('.modal-screen .rf-preview .rf-empty');
     assert.match(await page.locator('.modal-screen .rf-preview').innerText(), /二进制文件/);
 
@@ -855,7 +855,7 @@ async function scn0021T15(browser) {
     await page.waitForSelector('.modal-screen .rf-item');
     assert.equal(await page.locator('.modal-screen .rf-reader-open').isVisible(), false, '未选中文件不应出现入口');
 
-    await page.locator('.modal-screen .rf-item', { hasText: 'logo.png' }).click();
+    await page.locator('.modal-screen .rf-item', { hasText: 'archive.zip' }).click();
     await page.waitForSelector('.modal-screen .rf-preview .rf-empty');
     assert.match(await page.locator('.modal-screen .rf-preview').innerText(), /二进制文件/);
     assert.equal(await page.locator('.modal-screen .rf-reader-open').isVisible(), false, '二进制文件不应出现入口');
@@ -955,6 +955,67 @@ async function scn0021T17(browser) {
   }
 }
 
+/* T18：真实 PNG 图片用同源 raw URL 直接展示，不进入全屏阅读 */
+async function scn0021T18(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  const requests = [];
+  page.on('request', function (req) { requests.push(req.url()); });
+  try {
+    await openNode(page, 'n1');
+    await clickTab(page, 'files');
+    await page.waitForSelector('.modal-screen .rf-item');
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'logo.png' }).click();
+    await page.waitForSelector('.modal-screen .rf-image[data-image-state="done"] img');
+    const image = await page.locator('.modal-screen .rf-image img').evaluate(function (el) {
+      return { width: el.naturalWidth, height: el.naturalHeight, src: el.getAttribute('src') };
+    });
+    assert.equal(image.width, 2);
+    assert.equal(image.height, 2);
+    assert.match(image.src, /\/api\/v1\/runs\/[^/]+\/files\/raw\?root=task-space&path=logo\.png$/);
+    assert.ok(requests.some(function (url) { return /\/files\/raw\?root=task-space&path=logo\.png$/.test(url); }),
+      '图片应由同源 raw URL 请求，而不是 base64/JS 读取');
+    assert.equal(await page.locator('.modal-screen .rf-reader-open').isVisible(), false, '图片不在本次全屏阅读范围内');
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+/* T19：图片 415/413/409 分别给出错误文案，失败后其他图片仍可预览 */
+async function scn0021T19(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  try {
+    await openNode(page, 'n1');
+    await clickTab(page, 'files');
+    await page.waitForSelector('.modal-screen .rf-item');
+
+    const cases = [
+      ['not-image.png', /不支持的图片格式/],
+      ['huge.png', /图片超过 8 MiB 预览上限/],
+      ['upgrade.png', /执行节点暂不支持图片预览/],
+      ['missing.png', /图片文件不存在或已被移除/]
+    ];
+    for (const [name, pattern] of cases) {
+      await page.locator('.modal-screen .rf-item', { hasText: name }).click();
+      await page.waitForSelector('.modal-screen .rf-image[data-image-state="error"]');
+      assert.match(await page.locator('.modal-screen .rf-image-error').innerText(), pattern);
+    }
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'logo.png' }).click();
+    await page.waitForSelector('.modal-screen .rf-image[data-image-state="done"] img');
+    const width = await page.locator('.modal-screen .rf-image img').evaluate(function (el) { return el.naturalWidth; });
+    assert.equal(width, 2);
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
 const TESTS = [
   ['SCN-0021-T1', '正', '页头任务文件与节点四 Tab、文件根切换与 Markdown', scn0021T1],
   ['SCN-0021-T2', '正', '代码/二进制/截断、目录懒加载与跨 Tab 保持', scn0021T2],
@@ -972,7 +1033,9 @@ const TESTS = [
   ['SCN-0021-T14', '正', '节点文件全窗口阅读：100% 视口、滚动保持、列表折叠与 Esc 只退阅读层', scn0021T14],
   ['SCN-0021-T15', '反', '二进制/未选中无入口；页头入口不重取目录；关闭弹层清理阅读态', scn0021T15],
   ['SCN-0021-T16', '正', '代码高亮与行号；Markdown mermaid 围栏与 .mmd 文件渲染', scn0021T16],
-  ['SCN-0021-T17', '反', 'Mermaid 语法错误保留源码并提示；纯文本预览不因高亮报错', scn0021T17]
+  ['SCN-0021-T17', '反', 'Mermaid 语法错误保留源码并提示；纯文本预览不因高亮报错', scn0021T17],
+  ['SCN-0021-T18', '正', '真实 PNG 图片用同源 raw URL 直接展示', scn0021T18],
+  ['SCN-0021-T19', '反', '图片 415/413/409/404 错误文案与失败后恢复预览', scn0021T19]
 ];
 
 (async () => {

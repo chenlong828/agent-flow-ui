@@ -2,14 +2,15 @@
  * 文件预览渲染（L2 共享视图辅助）
  *
  * 运行文件视图与客户端目录浏览共用同一套内容与文案规则：
- * Markdown、代码（高亮 + 行号）、Mermaid、等宽文本、二进制、1 MiB 截断、语言标签与文件头。
- * 目录来源、路径导航与全屏宿主由各自视图负责。
+ * Markdown、代码（高亮 + 行号）、Mermaid、图片、等宽文本、二进制、1 MiB 截断、语言标签与文件头。
+ * 目录来源、路径导航与全屏宿主由各自视图负责；图片只消费宿主传入的同源 raw URL。
  */
 
 import { DF } from '../ui.js';
 import { renderMarkdown } from './markdown.js';
 import { highlightCode } from './syntax-highlight.js';
 import { renderMermaid } from './mermaid-render.js';
+import { imagePreviewHtml, isPreviewableImage, enhanceImagePreviews } from './image-preview.js';
 
 const { esc, fmtBytes } = DF;
 
@@ -123,8 +124,11 @@ function codeBodyHtml(content, language) {
     '</div>';
 }
 
-export function filePreviewBodyHtml(file) {
+export function filePreviewBodyHtml(file, options) {
   if (!file) return '<div class="empty rf-empty">文件内容不可用</div>';
+  if (isPreviewableImage(file) && options && options.imageUrl) {
+    return imagePreviewHtml(file, options.imageUrl);
+  }
   if (file.reason === 'binary' || file.binary === true) {
     return '<div class="empty rf-empty">二进制文件，暂不支持预览（' + esc(fmtBytes(file.sizeBytes)) + '）</div>';
   }
@@ -167,11 +171,12 @@ function highlightCodeNode(code) {
   });
 }
 
-/** 预览 HTML 插入宿主后调用：异步补代码高亮与 Mermaid 图；失败只降级，不抛给宿主。 */
+/** 预览 HTML 插入宿主后调用：异步补代码高亮、Mermaid 图与图片加载诊断；失败只降级，不抛给宿主。 */
 export function enhanceFilePreview(root) {
   if (!root) return;
   root.querySelectorAll('.rf-code .rf-pre > code, pre.md-code:not(.md-mermaid-src) > code').forEach(highlightCodeNode);
   root.querySelectorAll('[data-mermaid]').forEach(function (container) { renderMermaid(container); });
+  enhanceImagePreviews(root);
 }
 
 export function directoryTruncatedNoteHtml() {

@@ -24,8 +24,8 @@ const STREAM_RESPONSE_HEADERS = [
   'content-type', 'cache-control', 'x-request-id', 'etag', 'content-disposition',
   'content-length', 'x-checksum-sha256', 'accept-ranges', 'x-accel-buffering', 'x-content-type-options'
 ];
-/* 只有 client 观测面的实时流与 raw 下载走流式；其余 JSON 仍完整转发。 */
-const STREAM_PATH = /^\/api\/v1\/runs\/[^/]+\/nodes\/[^/]+\/session\/(?:events\/stream|raw)$/;
+/* client 观测面的实时流、会话 raw 与文件原始图片走流式；其余 JSON 仍完整转发。 */
+const STREAM_PATH = /^\/api\/v1\/(?:runs\/[^/]+\/(?:nodes\/[^/]+\/session\/(?:events\/stream|raw)|files\/raw)|clients\/[^/]+\/files\/raw)$/;
 
 function createBff(options = {}) {
   const apiBase = new URL(options.apiBase || process.env.API_BASE || DEFAULT_API_BASE);
