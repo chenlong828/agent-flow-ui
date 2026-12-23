@@ -45,9 +45,17 @@ updated: 2026-12-23
 | `npm run test:smoke` | 16 个页面全部通过 |
 | 视觉走查 | 1440×900 图片成功/415 错误两态截图核对，加载态与错误态布局正常 |
 
-## 5 边界与残留
+## 5 真实 dev 环境验证（2026-12-23）
+
+用户提供完整 dev 环境后补做：
+
+- `curl http://127.0.0.1:3001/api/v1/clients/chenlong-mac-01/files/raw?path=.../uumail-smoke.png`：HTTP 200，`content-type: image/png`，响应体 118,233 字节，`file` 识别为 1800×1184 PNG；`content-disposition: inline; filename*=UTF-8''uumail-smoke.png`、`cache-control: no-store`、`x-content-type-options: nosniff` 均存在。
+- Playwright 打开真实 UI `http://127.0.0.1:3001/pages/client-workspace-explorer.html?clientId=chenlong-mac-01&path=.../evidence`，选中 `uumail-smoke.png`：`.rf-image[data-image-state="done"] img` 出现，`naturalWidth=1800`、`naturalHeight=1184`，页面无 `pageerror`/`console.error`，图片不显示「全屏阅读」。
+- 真实 `API-69`：现有 run 详情可取到，但其文件列表/内容返回 `404 run_not_found`（client 已无该 run 的文件映射），无法用当前数据完成运行文件 raw 实测；UI 运行文件路径由 fake B1 + `API-69` 契约测试覆盖。
+- 观察：真实 `API-70` 在 orchestrator（:3101）与 BFF（:3001）均未带 `Content-Length`，实际为 `Transfer-Encoding: chunked`，与交接文档的响应头描述有偏差；BFF 转发逻辑本身包含该头（单测通过），UI 不依赖该头，建议后端/client 再核对。
+
+## 6 边界与残留
 
 - 图片不提供全屏阅读、缩放、下载、编辑或图库；SVG 不在白名单，由 UI 继续按二进制提示。
 - 成功图片不读入 JS；`<img>` 失败后的诊断请求会再取一次错误响应，成功后取消 body；无能力/超限/类型/缺失是持久错误，按约定取到 JSON；瞬态错误可能回落为通用图片失败文案。
-- 真实后端/client 端到端联调未在本机跑（当前 :3100 未启动）；契约以交接文档、fake B1 双路径与 BFF 单测覆盖，待环境可用时按 `ui-handoff.md` 补一次真实 PNG 走查。
 - 8 MiB 边界、AVIF 浏览器解码与真实文件魔数校验由后端/client 测试覆盖，本 UI 只验证 PNG 正常与错误响应映射。

@@ -36,6 +36,7 @@ level: P2
 | T-0044-05 | change | `CMP-run-files` / `CMP-client-workspaces` | 已完成（2026-12-23） | `run/data`、`client-workspaces/data`、`shared/file-preview`、`shared/image-preview`、两个宿主与样式 |
 | T-0044-06 | verify | 场景 + 单测 | 已完成（2026-12-23） | `tests/shared/*`、`tests/bff/stream.test.js`、`tools/fake-*.js`、两个 Playwright runner |
 | T-0044-07 | docs | 文档同步 | 已完成（2026-12-23） | 需求、场景、规格、架构、路线图、README、OQ-11、结果 |
+| T-0044-08 | verify | dev 环境（`agent-flow-ui` :3001 + orchaster :3101 + client） | 已完成（2026-12-23） | 真实 client workspace 图片走查；见 `result.md` §5 |
 
 ## 装载清单（必读）
 
