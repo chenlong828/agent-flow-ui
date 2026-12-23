@@ -66,6 +66,7 @@ updated: 2026-12-23
 
 ## 当前在飞
 
+- `works/2026-12-23-workspace-run-queue`：工作区运行队列页（`REQ-0045`；`SCN-0031` draft；后端 `API-44` 过滤提案已提交，等待 `agent-flow-orchaster` 实现）。
 - `works/2026-10-27-skill-package`：Skill 包形态重构（`REQ-0015`；对齐 B1 v1 契约，施工中）。
 - `works/2026-10-30-workflow-ui`：工作流两页同源接入（`REQ-0016` / `REQ-0017`；实现、fake + 真实写路径与文档已收口，存量测试数据清理待确认）。
 - `works/2026-11-12-list-pagination-proposal`：列表分页统一提案（旁路，待裁；无代码改动，裁定后转 REQ/SCN）。
