@@ -48,6 +48,8 @@ updated: 2026-12-23
 | M34 | 文件预览图片原始字节接入：BFF 图片 raw 流式、数据层 `fileRawUrl`、共享图片预览与两端宿主、`API-69`/`API-70` 错误诊断 | 已完成（2026-12-23；SCN-0021 19/19、SCN-0029 9/9、`tests/bff` 19/19、`test:gate` 通过；真实 dev `API-70`→BFF→UI 图片走查通过） | `REQ-0044` / `SCN-0021` / `SCN-0029` / `history/works/2026-12-23-image-preview-ui/` |
 | M35 | 文件预览下载当前文件：文本/图片下载、二进制与截断禁用、按钮进入普通/全屏阅读文件头 | 已完成（2026-12-23；SCN-0021 21/21、SCN-0029 11/11、真实 dev 文本/图片下载走查通过） | `REQ-0046` / `SCN-0021` / `SCN-0029` / `history/works/2026-12-23-file-preview-download/` |
 
+| M36 | 工作区运行队列页：按工作区请求 `running + queued` 真实顺序，`running` 置顶、`queued` 编号，运行/排队均可勾选或行内终止；轮询、入口与失败重试 | 已完成（2026-12-23；SCN-0031 6/6、SCN-0004 32/32、client-workspaces 20/20、scenarios 118/118、smoke 17/17、test:gate 通过） | `REQ-0045` / `SCN-0031` / `history/works/2026-12-23-workspace-run-queue/` |
+
 > **M1 追溯与验收（2026-10-23 用户要求）**：10 个页面组件已补 `REQ-0002..0011` + M1 场景，组件 frontmatter 反查、`check-docs` 强制。`tools/verify-m1-scenarios.js` 覆盖 10 场景 × 3 正 1 反，40/40 通过；SCN 转 `verified`、REQ 转 `delivered`，R7/R10 关闭。详见 `history/works/2026-10-23-m1-scenario-verification/result.md`。
 
 ## 候选批次（未排期）
@@ -67,7 +69,6 @@ updated: 2026-12-23
 
 ## 当前在飞
 
-- `works/2026-12-23-workspace-run-queue`：工作区运行队列页（`REQ-0045`；`SCN-0031` draft；后端 `API-44` 过滤提案已提交，等待 `agent-flow-orchaster` 实现）。
 - `works/2026-10-27-skill-package`：Skill 包形态重构（`REQ-0015`；对齐 B1 v1 契约，施工中）。
 - `works/2026-10-30-workflow-ui`：工作流两页同源接入（`REQ-0016` / `REQ-0017`；实现、fake + 真实写路径与文档已收口，存量测试数据清理待确认）。
 - `works/2026-11-12-list-pagination-proposal`：列表分页统一提案（旁路，待裁；无代码改动，裁定后转 REQ/SCN）。

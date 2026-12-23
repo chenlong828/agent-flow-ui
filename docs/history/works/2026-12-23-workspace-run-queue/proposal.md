@@ -1,13 +1,15 @@
 ---
-layer: works
+layer: history
 module: instances
-status: active
+status: frozen
 updated: 2026-12-23
 ---
 
 # 后端提案：运行列表按工作区精确过滤（队列页支持）
 
-> 关联需求：`REQ-0045`（UI 队列页）；提出方：`agent-flow-ui`；涉及仓库：`agent-flow-orchaster`。本文是交给编排侧施工的契约提案，不代表当前实现；UI 实现与验收在接口完成并通过真实验证后进行。所提出的 API-44 扩展不新增端点、不新增 DTO 字段、不做数据库迁移。
+> 关联需求：`REQ-0045`（UI 队列页）；提出方：`agent-flow-ui`；涉及仓库：`agent-flow-orchaster`。本文是交给编排侧施工的契约提案，不代表当前实现。所提出的 API-44 扩展不新增端点、不新增 DTO 字段、不做数据库迁移。
+>
+> **2026-12-23 交付说明**：编排侧已实现 `clientId`/`workspacePath` 过滤，并按用户确认扩展为 `running + queued` 的真实执行顺序（`sort=queue`）；交付见 `agent-flow-orchaster/docs/works/2026-12-23-run-list-queue-order/result.md` 与 `ui-handoff.md`。本提案中「只列 `queued`、不展示顺序」的部分由该交接取代；UI 按交接实现，最终范围以 `REQ-0045` / `SCN-0031` 为准。
 
 ## 1 现状与缺口
 

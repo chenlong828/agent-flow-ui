@@ -60,6 +60,10 @@ function explorerHref(clientId, path) {
   if (path) href += '&path=' + encodeURIComponent(path);
   return href;
 }
+function queueHref(clientId, path) {
+  return 'run-queue.html?clientId=' + encodeURIComponent(clientId) +
+    '&workspacePath=' + encodeURIComponent(path);
+}
 function replaceUrl() {
   const params = new URLSearchParams();
   if (state.clientId) params.set('clientId', state.clientId);
@@ -133,11 +137,12 @@ function workspaceTableHtml(items) {
       '<td>' + esc(fmtDateTime(ws.createdAt)) + '</td>' +
       '<td><div class="cws-actions">' +
         '<a class="btn sm" href="' + esc(explorerHref(state.clientId, ws.path)) + '">浏览</a>' +
+        '<a class="btn sm" href="' + esc(queueHref(state.clientId, ws.path)) + '">运行队列</a>' +
         '<button class="btn sm" data-act="unregister" data-id="' + esc(ws.id) + '">解除登记</button>' +
       '</div></td>' +
       '</tr>';
   });
-  return DF.table(['名称', '绝对路径', '登记时间', { t: '操作', s: 'style="width:160px"' }], rows);
+  return DF.table(['名称', '绝对路径', '登记时间', { t: '操作', s: 'style="width:230px"' }], rows);
 }
 function listAreaHtml() {
   const ws = state.ws;

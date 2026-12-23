@@ -96,6 +96,7 @@ function pageHtml() {
         '<span class="sp"></span>' +
         '<button class="btn" id="cw-mkdir">' + icon('plus', 14) + '新建目录</button>' +
         '<button class="btn primary" id="cw-register">登记当前目录</button>' +
+        '<button class="btn" id="cw-queue" disabled>运行队列</button>' +
         '<span class="cw-client-meta" id="cw-ws-state"></span>' +
       '</div>' +
       '<div class="cw-loc-err" id="cw-loc-err"></div>' +
@@ -173,6 +174,7 @@ function bindPage() {
   document.getElementById('cw-home').onclick = goHome;
   document.getElementById('cw-mkdir').onclick = openMkdirModal;
   document.getElementById('cw-register').onclick = openRegisterModal;
+  document.getElementById('cw-queue').onclick = openRunQueue;
   const loc = document.getElementById('cw-location');
   loc.oninput = function () { setLocationError(''); };
 }
@@ -280,6 +282,11 @@ function updateClientMeta() {
   if (!c) { meta.innerHTML = ''; return; }
   meta.innerHTML = DF.tag(healthText(c), healthColor(c)) + ' <span class="mono">clientId ' + esc(c.clientId) + '</span>';
 }
+function openRunQueue() {
+  if (!state.clientId || !state.currentPath) return;
+  location.href = 'run-queue.html?clientId=' + encodeURIComponent(state.clientId) +
+    '&workspacePath=' + encodeURIComponent(state.currentPath);
+}
 function updateButtons() {
   const active = !!state.clientId;
   const hasPath = !!state.currentPath;
@@ -288,11 +295,13 @@ function updateButtons() {
   const go = document.getElementById('cw-go');
   const mkdir = document.getElementById('cw-mkdir');
   const register = document.getElementById('cw-register');
+  const queue = document.getElementById('cw-queue');
   const wsState = document.getElementById('cw-ws-state');
   if (!loc || !home || !go || !mkdir || !register) return;
   loc.disabled = !active;
   home.disabled = !active;
   go.disabled = !active;
+  if (queue) queue.disabled = !(active && hasPath);
   const dirReady = active && hasPath && !state.listing && !state.listError;
   mkdir.disabled = !dirReady;
   const reg = dirReady ? registeredWorkspace() : null;

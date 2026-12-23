@@ -13,8 +13,8 @@ updated: 2026-12-23
 ## 统计
 
 - 场景：29
-- 文档用例：191
-- Playwright runner：122
+- 文档用例：193
+- Playwright runner：124
 - 其他执行层：69（引擎 / BFF / 真实 B1）
 
 ## 清单
@@ -49,4 +49,4 @@ updated: 2026-12-23
 | SCN-0028 | SCN-0028 客户端节点独立详情与 client 绑定 | assets / harness-pool | verified | `design/scenarios/assets/harness-pool/inspect-client-node/scenario.md` |
 | SCN-0029 | SCN-0029 客户端工作区注册、目录浏览与文件查看 | workspace / client-workspace | verified | `design/scenarios/workspace/client-workspace/manage-client-workspaces/scenario.md` |
 | SCN-0030 | SCN-0030 发起运行选择已登记工作区 | operations / instances | verified | `design/scenarios/operations/instances/start-run-from-registered-workspace/scenario.md` |
-| SCN-0031 | SCN-0031 工作区运行队列查看与终止 | operations / instances | draft | `design/scenarios/operations/instances/workspace-run-queue/scenario.md` |
+| SCN-0031 | SCN-0031 工作区运行队列查看与终止 | operations / instances | verified | `design/scenarios/operations/instances/workspace-run-queue/scenario.md` |

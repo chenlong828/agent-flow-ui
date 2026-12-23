@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>运行队列 · AgentFlow</title>
+<link rel="stylesheet" href="../assets/css/main.css">
+<style>
+.rq-context{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:var(--c-panel);border:1px solid var(--c-line);border-radius:var(--r);margin-bottom:12px;}
+.rq-field{display:flex;align-items:center;gap:6px;min-width:0;}
+.rq-label{font-size:12px;color:var(--t-3);white-space:nowrap;}
+.rq-field select.inp{min-width:220px;max-width:340px;}
+.rq-context .sp{flex:1;}
+.rq-meta{font-size:12px;color:var(--t-3);}
+.rq-summary{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:10px;padding:10px 14px;border:1px solid var(--c-line);border-radius:var(--r);background:var(--c-panel);}
+.rq-summary .rq-k{font-size:11px;color:var(--t-3);margin-right:4px;}
+.rq-summary .rq-note{font-size:12px;color:var(--t-3);}
+.rq-path{display:inline-block;max-width:620px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;color:var(--t-2);}
+.rq-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.rq-toolbar .sp{flex:1;}
+.rq-check-all{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--t-2);}
+.rq-table td{vertical-align:middle;}
+.rq-table .rq-check{width:34px;}
+.rq-table .rq-run{white-space:nowrap;}
+.rq-preview{display:block;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t-1);}
+.rq-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.rq-actions .btn{white-space:nowrap;padding:2px 6px;}
+.rq-pos{display:inline-flex;min-width:22px;justify-content:center;font-size:12px;font-weight:700;color:var(--t-2);}
+.rq-running-label{display:inline-flex;font-size:11px;font-weight:600;color:var(--c-primary);white-space:nowrap;}
+.rq-row-running td{background:#f8fbff;}
+.rq-row-running td:first-child{box-shadow:inset 3px 0 0 var(--c-primary);}
+@media (max-width:1100px){.rq-field select.inp{max-width:260px;}.rq-preview{max-width:220px;}.rq-path{max-width:360px;}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="../assets/js/pages/run-queue.js"></script>
+</body>
+</html>

@@ -72,6 +72,13 @@ function queryString(params) {
   const search = new URLSearchParams();
   Object.keys(params || {}).forEach(function (key) {
     const value = params[key];
+    if (Array.isArray(value)) {
+      value.forEach(function (item) {
+        if (item === undefined || item === null || item === '') return;
+        search.append(key, String(item));
+      });
+      return;
+    }
     if (value === undefined || value === null || value === '') return;
     search.set(key, String(value));
   });

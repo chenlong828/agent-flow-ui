@@ -71,6 +71,30 @@ test('setVisibility 发 PATCH /runs 并提交 runIds 与 hidden', async () => {
   }
 });
 
+test('运行列表支持重复 state 与工作区过滤参数', async () => {
+  const original = globalThis.fetch;
+  let url = null;
+  globalThis.fetch = async function (target) {
+    url = target;
+    return new Response(JSON.stringify({ items: [], total: 0, limit: 200, offset: 0 }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  };
+  try {
+    await createRunData().list({
+      state: ['running', 'queued'],
+      clientId: 'client-a',
+      workspacePath: '/work/project',
+      sort: 'queue',
+      limit: 200
+    });
+    assert.equal(url, '/api/v1/runs?state=running&state=queued&clientId=client-a&workspacePath=%2Fwork%2Fproject&sort=queue&limit=200');
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test('运行列表透传 hidden 过滤参数', async () => {
   const original = globalThis.fetch;
   let url = null;

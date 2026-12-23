@@ -47,6 +47,7 @@ const PIXEL_PNG = fs.readFileSync(new URL('../tests/fixtures/images/pixel.png', 
   var inputDeleteLog = [];
   var inputUploadFailures = [];
   var startFailures = [];
+  var runListFailures = [];
   var workflowListFailures = [];
   var TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
@@ -547,19 +548,54 @@ const PIXEL_PNG = fs.readFileSync(new URL('../tests/fixtures/images/pixel.png', 
     return Promise.resolve({ status: 200, body: { hidden: hidden, updated: updated } });
   }
 
+  /** 与后端 `sort=queue` 一致：running 置顶；queued 按已答复 → 当前延续 → 就绪 FIFO。 */
+  function queueCompare(a, b) {
+    var ar = a.state === 'running' ? 0 : 1;
+    var br = b.state === 'running' ? 0 : 1;
+    if (ar !== br) return ar - br;
+    function ts(value, fallback) {
+      if (!value) return fallback;
+      var ms = Date.parse(value);
+      return Number.isNaN(ms) ? fallback : ms;
+    }
+    var aAnswered = ts(a.answeredAt, Infinity);
+    var bAnswered = ts(b.answeredAt, Infinity);
+    if (aAnswered !== bAnswered) return aAnswered - bAnswered;
+    var aContinuation = ts(a.continuationAt, -Infinity);
+    var bContinuation = ts(b.continuationAt, -Infinity);
+    if (aContinuation !== bContinuation) return bContinuation - aContinuation;
+    var aQueued = ts(a.queuedAt, Infinity);
+    var bQueued = ts(b.queuedAt, Infinity);
+    if (aQueued !== bQueued) return aQueued - bQueued;
+    return String(a.runId).localeCompare(String(b.runId));
+  }
+
   function runResource(parts, method, body, headers, query) {
     var id = parts[1];
     if (method === 'GET' && parts.length === 1) {
+      if (runListFailures.length) {
+        var listFailure = runListFailures.shift();
+        return Promise.resolve({
+          status: listFailure.status,
+          body: { error: { code: listFailure.code, message: listFailure.message, details: listFailure.details || {} } }
+        });
+      }
       var items = runs.slice();
       var states = Array.isArray(query.state) ? query.state : (query.state ? [query.state] : []);
       if (states.length) items = items.filter(function (r) { return states.indexOf(r.state) >= 0; });
       if (query.workflowId) items = items.filter(function (r) { return r.workflowId === query.workflowId; });
+      if (query.clientId) items = items.filter(function (r) { return r.clientId === query.clientId; });
+      if (query.workspacePath) {
+        var wantedPath = String(query.workspacePath).replace(/\/+$/, '');
+        items = items.filter(function (r) { return String(r.workspacePath || '').replace(/\/+$/, '') === wantedPath; });
+      }
       var visibility = query.hidden || 'visible';
       if (visibility !== 'all') {
         var wantHidden = visibility === 'true' || visibility === 'hidden';
         items = items.filter(function (r) { return Boolean(r.hidden) === wantHidden; });
       }
-      items.sort(function (a, b) { return Date.parse(b.createdAt) - Date.parse(a.createdAt); });
+      if (query.sort === 'queue') items.sort(queueCompare);
+      else items.sort(function (a, b) { return Date.parse(b.createdAt) - Date.parse(a.createdAt); });
       var limit = Math.max(1, Math.min(200, Number(query.limit) || 50));
       var offset = Math.max(0, Number(query.offset) || 0);
       return Promise.resolve({ status: 200, body: { items: items.slice(offset, offset + limit).map(runSummary), total: items.length, limit: limit, offset: offset } });
@@ -582,6 +618,11 @@ const PIXEL_PNG = fs.readFileSync(new URL('../tests/fixtures/images/pixel.png', 
     }
     if (method === 'GET' && parts.length === 2) return Promise.resolve({ status: 200, body: runDetail(run) });
     if (method === 'POST' && parts[2] === 'cancel') {
+      if (run.cancelError) {
+        var cancelFailure = run.cancelError;
+        delete run.cancelError;
+        return Promise.resolve(cancelFailure);
+      }
       if (run.state !== 'done') {
         run.state = 'done'; run.outcome = 'cancelled'; run.finishedAt = new Date().toISOString();
         run.error = run.error || { code: 'cancelled', message: '运行已取消' };
@@ -1574,6 +1615,14 @@ const PIXEL_PNG = fs.readFileSync(new URL('../tests/fixtures/images/pixel.png', 
     failNextWorkflowList: function (status, code) {
       workflowListFailures.push({ status: status || 500, body: { error: { code: code || 'internal_error', message: '流程列表不可用' } } });
     },
+    failNextRunList: function (status, code, message, details) {
+      runListFailures.push({
+        status: status || 503,
+        code: code || 'service_unavailable',
+        message: message || '运行列表不可用',
+        details: details || {}
+      });
+    },
     planNextBundleImport: function (plan) {
       bundleImportPlan = plan || null;
     },
@@ -1657,6 +1706,7 @@ export function resetFakeB1() {
   inputDeleteLog = [];
   inputUploadFailures = [];
   startFailures = [];
+  runListFailures = [];
   workflowListFailures = [];
   bundleImportSeq = 0;
   bundleImportFailures = [];

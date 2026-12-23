@@ -104,6 +104,12 @@ const RUN_QUEUED = 'aaaaaaaa-0000-4000-8000-000000000022';
 const RUN_QUEUED_DECISION = 'aaaaaaaa-0000-4000-8000-000000000023';
 const RUN_QUEUED_RESUME = 'aaaaaaaa-0000-4000-8000-000000000024';
 const RUN_QUEUED_CANCEL = 'aaaaaaaa-0000-4000-8000-000000000025';
+const RUN_QUEUE_A = 'aaaaaaaa-0000-4000-8000-000000000030';
+const RUN_QUEUE_B = 'aaaaaaaa-0000-4000-8000-000000000031';
+const RUN_QUEUE_OTHER = 'aaaaaaaa-0000-4000-8000-000000000032';
+const QUEUE_CLIENT = 'client-stub-01';
+const QUEUE_WS = '/tmp/fake/ws-3';
+const QUEUE_OTHER_WS = '/tmp/fake/ws-other';
 const HISTORY_WF = '99999999-9999-4999-8999-999999999999';
 
 /** 超时等待态的可注入夹具：常见于续跑前的 run，带 taskId 与 timeout error。 */
@@ -272,6 +278,43 @@ function queuedDecisionRunFixture(runId, extra) {
       { nodeId: 'n2', nodeType: 'confirm', visit: 1, state: 'waiting_confirm', taskId: null, verdict: null, message: '请确认方案', error: null, dispatchedAt: null, finishedAt: null }
     ]
   }, extra);
+}
+
+
+function minutesAgo(min) {
+  return new Date(Date.now() - min * 60000).toISOString();
+}
+
+/** 工作区队列页夹具：running/queued 与排序字段按后端 sort=queue 语义准备。 */
+function queueRunFixture(runId, opts) {
+  opts = opts || {};
+  const workspacePath = opts.workspacePath || QUEUE_WS;
+  const created = opts.createdAt || minutesAgo(5);
+  const state = opts.state || 'queued';
+  const base = queuedRunFixture(runId, {
+    state: state,
+    workspacePath: workspacePath,
+    taskSpacePath: workspacePath + '/.agent-flow/task/' + runId,
+    createdAt: created,
+    startedAt: created,
+    queuedAt: opts.queuedAt || null,
+    answeredAt: opts.answeredAt || null,
+    continuationAt: opts.continuationAt || null,
+    ...(opts.extra || {})
+  });
+  if (state === 'running') {
+    base.nodes[1].state = 'dispatched';
+    base.nodes[1].taskId = opts.taskId || 't-' + runId.slice(-4);
+    base.nodes[1].dispatchedAt = created;
+  }
+  return base;
+}
+
+function queueBaseFixtures() {
+  runFixtures();
+  fakeB1.addWorkspaceFixture(QUEUE_CLIENT, { name: '当前项目', path: QUEUE_WS });
+  fakeB1.addWorkspaceFixture(QUEUE_CLIENT, { name: '另一项目', path: QUEUE_OTHER_WS });
+  fakeB1.seedClientFs(QUEUE_CLIENT, { dirs: [QUEUE_WS, QUEUE_OTHER_WS] });
 }
 
 function conflictB3() {
@@ -1741,6 +1784,232 @@ function openConfirmRun(browser, run) {
     setup: function () { runFixtures(); addRunFixture(run); },
     wait: 900
   });
+}
+
+/* ----------------------------- SCN-0031 ----------------------------- */
+async function scn0031T1(browser) {
+  const qA = queueRunFixture(RUN_QUEUE_A, { createdAt: minutesAgo(8), queuedAt: minutesAgo(5) });
+  const qB = queueRunFixture(RUN_QUEUE_B, { createdAt: minutesAgo(2), queuedAt: minutesAgo(1) });
+  const qOther = queueRunFixture(RUN_QUEUE_OTHER, {
+    workspacePath: QUEUE_OTHER_WS, createdAt: minutesAgo(4), queuedAt: minutesAgo(2)
+  });
+  const ctx = await open(browser, 'client-workspaces', 'clientId=' + QUEUE_CLIENT, {
+    setup: function () { queueBaseFixtures(); addRunFixture(qA); addRunFixture(qB); addRunFixture(qOther); },
+    initScript: captureRunFetchInit,
+    wait: 900
+  });
+  const page = ctx.page;
+  try {
+    const link = page.locator('a.btn', { hasText: '运行队列' }).first();
+    await link.waitFor({ timeout: 5000 });
+    assert.match(await link.getAttribute('href'),
+      /^run-queue\.html\?clientId=client-stub-01&workspacePath=%2Ftmp%2Ffake%2Fws-3$/);
+    await link.click();
+    await page.waitForURL(/run-queue\.html\?/, { timeout: 5000 });
+    await page.locator('tr[data-run="' + RUN_RUNNING + '"]').waitFor({ timeout: 5000 });
+
+    const rows = page.locator('.rq-table tbody tr');
+    assert.equal(await rows.count(), 3);
+    assert.deepEqual(
+      await rows.evaluateAll(function (nodes) { return nodes.map(function (n) { return n.getAttribute('data-run'); }); }),
+      [RUN_RUNNING, RUN_QUEUE_A, RUN_QUEUE_B]
+    );
+    assert.equal(await page.locator('tr[data-run="' + RUN_RUNNING + '"] td').nth(1).innerText(), '正在执行');
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_A + '"] td').nth(1).innerText(), '1');
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_B + '"] td').nth(1).innerText(), '2');
+    assert.match(await page.locator('tr[data-run="' + RUN_RUNNING + '"]').innerText(), /运行中/);
+    assert.match(await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').innerText(), /排队中/);
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_OTHER + '"]').count(), 0);
+    assert.equal(await page.locator('#rq-client').inputValue(), QUEUE_CLIENT);
+    assert.equal(await page.locator('#rq-workspace').inputValue(), QUEUE_WS);
+    assert.doesNotMatch(await page.locator('#page-body').innerText(), /预计/);
+
+    const urls = await page.evaluate(function () { return window.__RUN_FETCHES__ || []; });
+    const listUrl = urls.find(function (url) { return /\/api\/v1\/runs\?/.test(url); });
+    assert.ok(listUrl, '未捕获队列列表请求: ' + urls.join('|'));
+    const parsed = new URL(listUrl, 'http://local');
+    assert.deepEqual(parsed.searchParams.getAll('state'), ['running', 'queued']);
+    assert.equal(parsed.searchParams.get('clientId'), QUEUE_CLIENT);
+    assert.equal(parsed.searchParams.get('workspacePath'), QUEUE_WS);
+    assert.equal(parsed.searchParams.get('sort'), 'queue');
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0031T2(browser) {
+  const qA = queueRunFixture(RUN_QUEUE_A, { createdAt: minutesAgo(8), queuedAt: minutesAgo(5) });
+  const qB = queueRunFixture(RUN_QUEUE_B, { createdAt: minutesAgo(2), queuedAt: minutesAgo(1) });
+  const qOther = queueRunFixture(RUN_QUEUE_OTHER, {
+    workspacePath: QUEUE_OTHER_WS, createdAt: minutesAgo(4), queuedAt: minutesAgo(2)
+  });
+  const ctx = await open(browser, 'run-queue',
+    'clientId=' + QUEUE_CLIENT + '&workspacePath=' + encodeURIComponent(QUEUE_WS), {
+      setup: function () { queueBaseFixtures(); addRunFixture(qA); addRunFixture(qB); addRunFixture(qOther); },
+      wait: 900
+    });
+  const page = ctx.page;
+  try {
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ timeout: 5000 });
+    const cancels = [];
+    page.on('request', function (req) {
+      if (req.method() === 'POST' && /\/cancel$/.test(new URL(req.url()).pathname)) {
+        cancels.push(new URL(req.url()).pathname);
+      }
+    });
+    await page.locator('.rq-row-check[data-check="' + RUN_RUNNING + '"]').check();
+    await page.locator('.rq-row-check[data-check="' + RUN_QUEUE_A + '"]').check();
+    assert.equal(await page.locator('#rq-cancel-selected').isDisabled(), false);
+    assert.match(await page.locator('#rq-selected-count').innerText(), /已选 2 \/ 共 3 条/);
+    await page.locator('#rq-cancel-selected').click();
+    await page.locator('#mc-ok').waitFor({ timeout: 3000 });
+    const dialogText = await page.locator('.modal').last().innerText();
+    assert.match(dialogText, /将终止所选 2 条运行/);
+    assert.match(dialogText, /其中 1 条正在执行/);
+    assert.match(dialogText, /不会影响同工作区其他运行/);
+    await page.locator('#mc-ok').click();
+    await page.locator('tr[data-run="' + RUN_RUNNING + '"]').waitFor({ state: 'detached', timeout: 5000 });
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ state: 'detached', timeout: 5000 });
+    assert.deepEqual(cancels.slice().sort(), [
+      '/api/v1/runs/' + RUN_RUNNING + '/cancel',
+      '/api/v1/runs/' + RUN_QUEUE_A + '/cancel'
+    ].sort());
+    assert.match(await page.locator('.toast').last().innerText(), /已终止 2 条运行/);
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_B + '"]').count(), 1);
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_OTHER + '"]').count(), 0);
+    assert.match(await page.locator('#rq-selected-count').innerText(), /已选 0 \/ 共 1 条/);
+    assert.equal(await page.locator('#rq-cancel-selected').isDisabled(), true);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0031T3(browser) {
+  const qA = queueRunFixture(RUN_QUEUE_A, { createdAt: minutesAgo(8), queuedAt: minutesAgo(5) });
+  const qB = queueRunFixture(RUN_QUEUE_B, { createdAt: minutesAgo(2), queuedAt: minutesAgo(1) });
+  const qOther = queueRunFixture(RUN_QUEUE_OTHER, {
+    workspacePath: QUEUE_OTHER_WS, createdAt: minutesAgo(4), queuedAt: minutesAgo(2)
+  });
+  const ctx = await open(browser, 'client-workspace-explorer',
+    'clientId=' + QUEUE_CLIENT + '&path=' + encodeURIComponent(QUEUE_WS), {
+      setup: function () { queueBaseFixtures(); addRunFixture(qA); addRunFixture(qB); addRunFixture(qOther); },
+      wait: 900
+    });
+  const page = ctx.page;
+  try {
+    await page.locator('#cw-queue').waitFor({ timeout: 5000 });
+    await page.waitForFunction(function () {
+      const button = document.getElementById('cw-queue');
+      return button && !button.disabled;
+    }, null, { timeout: 5000 });
+    await page.locator('#cw-queue').click();
+    await page.waitForURL(/run-queue\.html\?/, { timeout: 5000 });
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ timeout: 5000 });
+
+    const cancels = [];
+    page.on('request', function (req) {
+      if (req.method() === 'POST' && /\/cancel$/.test(new URL(req.url()).pathname)) {
+        cancels.push(new URL(req.url()).pathname);
+      }
+    });
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"] [data-act="stop"]').click();
+    await page.locator('#mc-ok').click();
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ state: 'detached', timeout: 5000 });
+    assert.deepEqual(cancels, ['/api/v1/runs/' + RUN_QUEUE_A + '/cancel']);
+
+    await page.locator('.rq-row-check[data-check="' + RUN_QUEUE_B + '"]').check();
+    assert.match(await page.locator('#rq-selected-count').innerText(), /已选 1/);
+    await page.locator('#rq-workspace').selectOption(QUEUE_OTHER_WS);
+    await page.waitForFunction(function () {
+      return new URLSearchParams(location.search).get('workspacePath') === '/tmp/fake/ws-other';
+    }, null, { timeout: 5000 });
+    await page.locator('tr[data-run="' + RUN_QUEUE_OTHER + '"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('.rq-row-check:checked').count(), 0);
+    assert.match(await page.locator('#rq-selected-count').innerText(), /已选 0/);
+    assert.equal(await page.locator('tr[data-run="' + RUN_RUNNING + '"]').count(), 0);
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_B + '"]').count(), 0);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0031T4(browser) {
+  const qA = queueRunFixture(RUN_QUEUE_A, { createdAt: minutesAgo(8), queuedAt: minutesAgo(5) });
+  const qB = queueRunFixture(RUN_QUEUE_B, { createdAt: minutesAgo(2), queuedAt: minutesAgo(1) });
+  const ctx = await open(browser, 'run-queue',
+    'clientId=' + QUEUE_CLIENT + '&workspacePath=' + encodeURIComponent(QUEUE_WS), {
+      setup: function () { queueBaseFixtures(); addRunFixture(qA); addRunFixture(qB); },
+      wait: 900
+    });
+  const page = ctx.page;
+  try {
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ timeout: 5000 });
+    await page.locator('.rq-row-check[data-check="' + RUN_QUEUE_B + '"]').check();
+    assert.match(await page.locator('#rq-selected-count').innerText(), /已选 1 \/ 共 3 条/);
+    qA.state = 'done';
+    qA.outcome = 'cancelled';
+    qA.finishedAt = new Date().toISOString();
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ state: 'detached', timeout: 8000 });
+    assert.equal(await page.locator('.rq-row-check[data-check="' + RUN_QUEUE_B + '"]').isChecked(), true);
+    assert.match(await page.locator('#rq-selected-count').innerText(), /已选 1 \/ 共 2 条/);
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_B + '"] td').nth(1).innerText(), '1');
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0031T5(browser) {
+  const qA = queueRunFixture(RUN_QUEUE_A, { createdAt: minutesAgo(8), queuedAt: minutesAgo(5) });
+  const qB = queueRunFixture(RUN_QUEUE_B, {
+    createdAt: minutesAgo(2),
+    queuedAt: minutesAgo(1),
+    extra: {
+      cancelError: {
+        status: 503,
+        body: { error: { code: 'service_unavailable', message: '队列取消失败' } }
+      }
+    }
+  });
+  const ctx = await open(browser, 'run-queue',
+    'clientId=' + QUEUE_CLIENT + '&workspacePath=' + encodeURIComponent(QUEUE_WS), {
+      setup: function () { queueBaseFixtures(); addRunFixture(qA); addRunFixture(qB); },
+      wait: 900
+    });
+  const page = ctx.page;
+  try {
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ timeout: 5000 });
+    await page.locator('.rq-row-check[data-check="' + RUN_QUEUE_A + '"]').check();
+    await page.locator('.rq-row-check[data-check="' + RUN_QUEUE_B + '"]').check();
+    await page.locator('#rq-cancel-selected').click();
+    await page.locator('#mc-ok').click();
+    await page.locator('.toast.err').last().waitFor({ timeout: 5000 });
+    assert.match(await page.locator('.toast.err').last().innerText(), /已终止 1 条，1 条失败/);
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ state: 'detached', timeout: 5000 });
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_B + '"]').count(), 1);
+    assert.equal(await page.locator('.rq-row-check[data-check="' + RUN_QUEUE_B + '"]').isChecked(), true);
+    assert.match(await page.locator('#rq-selected-count').innerText(), /已选 1 \/ 共 2 条/);
+    assert.equal(await page.locator('#rq-cancel-selected').isDisabled(), false);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0031T6(browser) {
+  const qA = queueRunFixture(RUN_QUEUE_A, { createdAt: minutesAgo(8), queuedAt: minutesAgo(5) });
+  const qB = queueRunFixture(RUN_QUEUE_B, { createdAt: minutesAgo(2), queuedAt: minutesAgo(1) });
+  const ctx = await open(browser, 'run-queue',
+    'clientId=' + QUEUE_CLIENT + '&workspacePath=' + encodeURIComponent(QUEUE_WS), {
+      setup: function () { queueBaseFixtures(); addRunFixture(qA); addRunFixture(qB); },
+      wait: 900
+    });
+  const page = ctx.page;
+  try {
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ timeout: 5000 });
+    fakeB1.failNextRunList(503, 'service_unavailable', '队列列表不可用');
+    await page.locator('#rq-refresh').click();
+    await page.locator('#rq-queue-retry').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('#rq-area').innerText(), /运行队列加载失败/);
+    assert.match(await page.locator('#rq-area').innerText(), /后端服务不可用/);
+    await page.locator('#rq-queue-retry').click();
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').count(), 1);
+    noErrors(ctx);
+  } finally { await page.close(); }
 }
 
 async function scn0022T1(browser) {
@@ -3380,11 +3649,13 @@ const SCENARIOS = [
     ['SCN-0004-T31', '正', '终止排队运行只结束目标运行，不影响同工作区运行；确认文案明确不影响其他运行', scn0004T31],
     ['SCN-0004-T32', '反', '启动 409 run_conflict 不再映射旧工作区占用文案，保留弹窗并显示后端消息', scn0004T32]
   ]],
-  ['SCN-0031', '工作区运行队列查看与终止（待后端过滤能力）', [
-    ['SCN-0031-T1', '正', '按当前工作区只展示 queued 运行，不去重、不展示队列位置', null],
-    ['SCN-0031-T2', '正', '勾选多条终止后刷新队列并保持同工作区运行不受影响', null],
-    ['SCN-0031-T3', '正', '行内终止只取消目标运行；切换工作区重置 URL 与勾选', null],
-    ['SCN-0031-T4', '反', '批量取消部分失败保留失败项；队列加载失败显示错误与重试', null]
+  ['SCN-0031', '工作区运行队列查看与终止', [
+    ['SCN-0031-T1', '正', '按当前工作区展示 running+queued 真实顺序，queued 编号从 1 开始，running 置顶', scn0031T1],
+    ['SCN-0031-T2', '正', '勾选 running 与 queued 多条终止：确认提示执行中任务，取消后刷新队列且不影响其他运行', scn0031T2],
+    ['SCN-0031-T3', '正', '目录浏览页进入队列；行内终止只取消目标；切换工作区重置 URL 与勾选', scn0031T3],
+    ['SCN-0031-T4', '正', '轮询发现运行离开队列后自动刷新并保留仍存在的勾选', scn0031T4],
+    ['SCN-0031-T5', '反', '批量终止部分失败：成功项消失、失败项保留勾选并提示成功/失败数', scn0031T5],
+    ['SCN-0031-T6', '反', '队列加载失败显示错误与重试，恢复后重新展示队列', scn0031T6]
   ]],
   ['SCN-0022', '执行中确认点（MCP confirmation_request）', [
     ['SCN-0022-T1', '正', '按 verdict.kind 识别执行中确认点并渲染问题/上下文/选项', scn0022T1],
