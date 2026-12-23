@@ -49,4 +49,4 @@ procedure: 2026-12-23-workspace-run-queue
 - 队列位置按后端返回顺序展示；页面固定 `offset=0`、`limit=200`，`queued` 编号按当前返回页从 1 计算，不展示预计等待时间。
 - 批量取消按顺序逐条调用 API-45；失败项保留勾选，不自动重试；取消 running 目标由后端取消其当前节点任务。
 - 队列页不新增导航入口，只从工作区列表/目录浏览页进入；`run-queue.html` 无参数时显示选择提示，不发队列请求。
-- 未在真实 dev 环境做写入走查（取消运行会改变运行状态）；功能与契约由 fake B1/B3 场景测试和 `npm run test:gate` 覆盖。
+- 真实 dev 环境走查已于 2026-12-23 晚补做并通过，见 [`2026-12-23-workspace-run-queue-walkthrough/result.md`](../2026-12-23-workspace-run-queue-walkthrough/result.md)；功能与契约同时由 fake B1/B3 场景测试和 `npm run test:gate` 覆盖。
