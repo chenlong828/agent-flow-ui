@@ -366,9 +366,10 @@ function renderPreview(ctx) {
     root: state.root,
     path: file.path || (state.selected && state.selected.path)
   });
-  ctx.els.preview.innerHTML = filePreviewHeadHtml(file, dirName(state.selected.path)) +
-    filePreviewNoteHtml(file) + filePreviewBodyHtml(file, { imageUrl });
-  enhanceFilePreview(ctx.els.preview);
+  const previewOptions = { file: file, imageUrl: imageUrl };
+  ctx.els.preview.innerHTML = filePreviewHeadHtml(file, dirName(state.selected.path), previewOptions) +
+    filePreviewNoteHtml(file) + filePreviewBodyHtml(file, previewOptions);
+  enhanceFilePreview(ctx.els.preview, previewOptions);
 }
 
 function bindEvents(ctx) {

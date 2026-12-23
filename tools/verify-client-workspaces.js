@@ -614,6 +614,66 @@ async function scn0029T9(browser) {
   }
 }
 
+async function waitDownload(page, selector) {
+  const waiting = page.waitForEvent('download');
+  await page.locator(selector).click();
+  return waiting;
+}
+
+async function scn0029T10(browser) {
+  const ctx = await openExplorer(browser, 'clientId=' + CLIENT + '&path=' + encodeURIComponent(APP), setupBound);
+  const page = ctx.page;
+  try {
+    await page.waitForSelector('.rf-item');
+    await page.locator('.rf-item', { hasText: 'README.md' }).click();
+    await page.waitForSelector('.rf-md');
+    const textDownload = await waitDownload(page, '[data-act="download-file"]');
+    assert.equal(textDownload.suggestedFilename(), 'README.md');
+    assert.match(fs.readFileSync(await textDownload.path(), 'utf8'), /# App/);
+
+    await page.locator('.rf-item', { hasText: 'logo.png' }).click();
+    await page.waitForSelector('.rf-image[data-image-state="done"] img');
+    const imageDownload = await waitDownload(page, '[data-act="download-file"]');
+    assert.equal(imageDownload.suggestedFilename(), 'logo.png');
+    assert.deepEqual(fs.readFileSync(await imageDownload.path()), PIXEL_PNG);
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+async function scn0029T11(browser) {
+  const ctx = await openExplorer(browser, 'clientId=' + CLIENT + '&path=' + encodeURIComponent(APP), setupBound);
+  const page = ctx.page;
+  const downloads = [];
+  page.on('download', function (item) { downloads.push(item); });
+  try {
+    await page.waitForSelector('.rf-item');
+    await page.locator('.rf-item', { hasText: 'archive.zip' }).click();
+    await page.waitForSelector('.rf-preview .rf-empty');
+    assert.equal(await page.locator('[data-act="download-file"]').isDisabled(), true);
+    assert.match(await page.locator('[data-act="download-file"]').getAttribute('title'), /二进制/);
+
+    await page.locator('.rf-item', { hasText: 'big.log' }).click();
+    await page.waitForSelector('.rf-note');
+    assert.equal(await page.locator('[data-act="download-file"]').isDisabled(), true);
+    assert.match(await page.locator('[data-act="download-file"]').getAttribute('title'), /超过 1 MiB/);
+
+    await page.locator('.rf-item', { hasText: 'not-image.png' }).click();
+    await page.waitForSelector('[data-image-state="error"]');
+    const toastWait = page.waitForSelector('.toast');
+    await page.locator('[data-act="download-file"]').click();
+    await toastWait;
+    assert.match(await page.locator('.toast').last().innerText(), /不支持的图片格式/);
+    assert.equal(downloads.length, 0);
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
 /* ----------------------------- SCN-0030 ----------------------------- */
 async function scn0030T1(browser) {
   const ctx = await openInstances(browser, setupRun);
@@ -780,6 +840,8 @@ const CASES = [
   ['SCN-0029-T7', scn0029T7],
   ['SCN-0029-T8', scn0029T8],
   ['SCN-0029-T9', scn0029T9],
+  ['SCN-0029-T10', scn0029T10],
+  ['SCN-0029-T11', scn0029T11],
   ['SCN-0030-T1', scn0030T1],
   ['SCN-0030-T2', scn0030T2],
   ['SCN-0030-T3', scn0030T3],

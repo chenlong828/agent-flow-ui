@@ -335,6 +335,7 @@ svg.cv-edges > path { fill:none; stroke-width:1.8; }
 .rf-preview{flex:1;min-width:0;border:1px solid var(--c-line);border-radius:8px;background:var(--c-panel);overflow:auto;padding:12px;}
 .rf-ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;}
 .rf-tags{display:flex;gap:8px;color:var(--t-3);font-size:11px;flex-wrap:wrap;}
+.rf-download{margin-left:auto;flex:none;}
 .rf-lang{font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef1f5;border-radius:4px;padding:1px 6px;color:var(--t-2);}
 .rf-pre{margin:0;padding:10px 12px;background:var(--c-bg);border:1px solid var(--c-line);border-radius:6px;font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;}
 .rf-code{display:flex;align-items:stretch;width:max-content;min-width:100%;background:var(--c-bg);border:1px solid var(--c-line);border-radius:6px;}

@@ -49,6 +49,18 @@ export function imagePreviewHtml(file, url) {
     '</div>';
 }
 
+/** 读取图片错误响应并映射为界面文案；非 JSON 错误体只按 HTTP 状态归类。 */
+export async function imageErrorFromResponse(response) {
+  let payload = null;
+  try { payload = await response.json(); } catch { /* 非 JSON 错误体 */ }
+  const error = payload && payload.error && typeof payload.error === 'object' ? payload.error : payload;
+  return imageErrorText({
+    status: response.status,
+    code: error && error.code,
+    details: error && error.details
+  });
+}
+
 /** 图片 raw 端点的错误响应映射为界面文案；不展示后端原始 message。 */
 export function imageErrorText(err) {
   const status = err && typeof err.status === 'number' ? err.status : 0;
@@ -98,14 +110,7 @@ async function diagnoseImage(container, img) {
       }
       message = '图片无法显示，请确认文件格式有效。';
     } else {
-      let payload = null;
-      try { payload = await response.json(); } catch { /* 非 JSON 错误体 */ }
-      const error = payload && payload.error && typeof payload.error === 'object' ? payload.error : payload;
-      message = imageErrorText({
-        status: response.status,
-        code: error && error.code,
-        details: error && error.details
-      });
+      message = await imageErrorFromResponse(response);
     }
   } catch {
     message = imageErrorText({ status: 0 });

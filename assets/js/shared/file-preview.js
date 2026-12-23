@@ -10,9 +10,15 @@ import { DF } from '../ui.js';
 import { renderMarkdown } from './markdown.js';
 import { highlightCode } from './syntax-highlight.js';
 import { renderMermaid } from './mermaid-render.js';
-import { imagePreviewHtml, isPreviewableImage, enhanceImagePreviews } from './image-preview.js';
+import {
+  imagePreviewHtml,
+  isPreviewableImage,
+  enhanceImagePreviews,
+  imageErrorFromResponse,
+  imageErrorText
+} from './image-preview.js';
 
-const { esc, fmtBytes } = DF;
+const { esc, fmtBytes, icon } = DF;
 
 const EXT_LANGUAGE = {
   md: 'markdown', markdown: 'markdown', mdx: 'markdown',
@@ -91,7 +97,30 @@ function fmtDate(iso) {
   return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
 
-export function filePreviewHeadHtml(file, fallbackName) {
+function canDownload(file, options) {
+  if (!file) return false;
+  if (isPreviewableImage(file)) return !!(options && options.imageUrl);
+  if (file.reason === 'binary' || file.binary === true) return false;
+  if (file.reason === 'too_large' || file.truncated === true) return false;
+  return file.content !== null && file.content !== undefined;
+}
+
+function downloadDisabledTitle(file, options) {
+  if (isPreviewableImage(file) && !(options && options.imageUrl)) return '图片下载地址不可用';
+  if (file.reason === 'too_large' || file.truncated === true) return '文件超过 1 MiB，无法下载完整内容';
+  if (file.reason === 'binary' || file.binary === true) return '二进制文件暂不支持下载';
+  return '文件内容不可用';
+}
+
+function downloadButtonHtml(file, options) {
+  const enabled = canDownload(file, options);
+  const title = enabled ? '下载当前文件' : downloadDisabledTitle(file, options);
+  return '<button type="button" class="btn sm rf-download" data-act="download-file"' +
+    (enabled ? '' : ' disabled') + ' title="' + esc(title) + '" aria-label="下载当前文件">' +
+    icon('download', 12) + '下载</button>';
+}
+
+export function filePreviewHeadHtml(file, fallbackName, options) {
   const name = (file && file.name) || fallbackName || '文件';
   const language = fileLanguage(file);
   return '<div class="rf-ph"><b>' + esc(name) + '</b>' +
@@ -99,13 +128,57 @@ export function filePreviewHeadHtml(file, fallbackName) {
       (language ? '<span class="rf-lang">' + esc(language) + '</span>' : '') +
       '<span>' + esc(fmtBytes(file && file.sizeBytes)) + '</span>' +
       '<span>' + esc(fmtDate(file && file.modifiedAt)) + '</span>' +
-    '</span></div>';
+    '</span>' +
+    downloadButtonHtml(file, options) +
+  '</div>';
 }
 
 export function filePreviewNoteHtml(file) {
   return file && file.truncated
     ? '<div class="rf-note">文件超过 1 MiB，已截断显示。</div>'
     : '';
+}
+
+async function downloadImageFile(file, imageUrl) {
+  try {
+    const response = await fetch(imageUrl, { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) {
+      DF.toast(await imageErrorFromResponse(response), 'err');
+      return;
+    }
+    if (!/^image\//i.test(response.headers.get('content-type') || '')) {
+      DF.toast('图片下载失败：响应不是图片。', 'err');
+      return;
+    }
+    DF.download(file.name || '图片', await response.blob());
+  } catch {
+    DF.toast(imageErrorText({ status: 0 }), 'err');
+  }
+}
+
+function downloadCurrentFile(file, options) {
+  if (!file) return;
+  if (isPreviewableImage(file)) {
+    if (!options || !options.imageUrl) {
+      DF.toast('图片下载地址不可用。', 'warn');
+      return;
+    }
+    return downloadImageFile(file, options.imageUrl);
+  }
+  if (file.content === null || file.content === undefined) {
+    DF.toast('文件内容不可用，无法下载。', 'warn');
+    return;
+  }
+  DF.download(file.name || '文件', file.content, file.contentType || 'text/plain; charset=utf-8');
+}
+
+function bindDownload(root, options) {
+  const button = root.querySelector('[data-act="download-file"]');
+  if (!button || !options || !options.file || button.dataset.downloadBound === '1') return;
+  button.dataset.downloadBound = '1';
+  button.addEventListener('click', function () {
+    downloadCurrentFile(options.file, options);
+  });
 }
 
 function lineNumbers(content) {
@@ -171,12 +244,13 @@ function highlightCodeNode(code) {
   });
 }
 
-/** 预览 HTML 插入宿主后调用：异步补代码高亮、Mermaid 图与图片加载诊断；失败只降级，不抛给宿主。 */
-export function enhanceFilePreview(root) {
+/** 预览 HTML 插入宿主后调用：异步补代码高亮、Mermaid 图、图片加载诊断并绑定下载；失败只降级，不抛给宿主。 */
+export function enhanceFilePreview(root, options) {
   if (!root) return;
   root.querySelectorAll('.rf-code .rf-pre > code, pre.md-code:not(.md-mermaid-src) > code').forEach(highlightCodeNode);
   root.querySelectorAll('[data-mermaid]').forEach(function (container) { renderMermaid(container); });
   enhanceImagePreviews(root);
+  bindDownload(root, options);
 }
 
 export function directoryTruncatedNoteHtml() {

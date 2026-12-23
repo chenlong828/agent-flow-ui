@@ -28,7 +28,7 @@ updated: 2026-12-23
 | `CMP-workflow-list` | `pages/workflow-list.html` | `workflow-list.js` | B3 工作流列表、筛选、统计、新建向导/复制/改名/删除/导入导出；无运行入口 |
 | `CMP-workflow-editor` | `pages/workflow-editor.html?id=` | `workflow-editor.js` + `workflow/views/*` + `workflow/expert-picker.js` | 画布阶段/节点/边编辑、双击 90% 属性弹层、专家卡片与选择弹层、本地校验、手动保存、DSL 预览与导出；无发布/版本/运行 |
 | `CMP-instances` | `instances.html` + `instance-detail.html?id=` | `instances.js`、`instance-detail.js` | 运行列表（提交内容摘要与两行条目）、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择；路径选择器含已登记工作区与本机历史）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径与全窗口阅读、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、同工作区多运行排队（`queued` 活动态、排队横幅、决策/续跑排队提示）、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentPreview）、按轮会话日志下载；后端未提供的控制入口置灰 |
-| `CMP-run-files` | `instance-detail.html` 节点弹层/页头任务文件 | `run/views/files.js` | 运行任务文件只读浏览：根切换、面包屑、目录懒加载、Markdown/代码高亮与行号/Mermaid/图片/文本/二进制/截断预览、全窗口阅读（100% 视口、列表可折叠） |
+| `CMP-run-files` | `instance-detail.html` 节点弹层/页头任务文件 | `run/views/files.js` | 运行任务文件只读浏览：根切换、面包屑、目录懒加载、Markdown/代码高亮与行号/Mermaid/图片/文本/二进制/截断预览、当前文本/图片下载、全窗口阅读（100% 视口、列表可折叠） |
 | `CMP-run-session` | `instance-detail.html` 节点弹层执行会话 | `run/views/session.js` | 执行会话只读：详情、历史事件、`EventSource` 实时追加、raw 下载；无 sessionId |
 | `CMP-skills` | `pages/skills.html` + `pages/skill-detail.html?id=&mode=` | `skills.js`、`skill-detail.js`、`skill-common.js`、`skill-detail-markdown.js`、共享面板 `skill-panel*.js` | Skill 列表、筛选、启停、删除、引用方；专门页只做外壳，查看/编辑/新建由共享面板 `SKP` 承接（正文用 Milkdown 渲染、编辑走草稿），专家弹层复用同一面板 |
 | `CMP-experts` | `pages/experts.html` | `experts.js` | 专家列表（搜索/状态/按工作流筛选）、五区详情/编辑、Skill/工具组合、Skill 行打开共享面板（`SKPM`）查看/编辑 Skill、启停 |
@@ -36,7 +36,7 @@ updated: 2026-12-23
 | `CMP-tools` | `pages/tools.html` | `tools.js` | 工具注册表、注册、模拟调试、引用方、删除保护 |
 | `CMP-analytics` | `pages/analytics.html` | `analytics.js` | KPI、趋势、阶段准出、评审记录、Skill 审计（只读） |
 | `CMP-workspaces` | `workspaces.html` + `workspace-detail.html?id=` | `workspaces.js`、`workspace-detail.js` | 旧 MOCK 工作区列表、三步新建、详情、连通性、归档/清理；隐藏演示 |
-| `CMP-client-workspaces` | `pages/client-workspaces.html` + `pages/client-workspace-explorer.html?clientId=&path=` | `client-workspaces/{data,paths,file-view}.js`、对应页面 JS | 按 client 注册/解除工作区、目录浏览、文件只读预览（代码高亮与行号、Mermaid、图片）与全屏阅读、新建一级目录、登记当前目录 |
+| `CMP-client-workspaces` | `pages/client-workspaces.html` + `pages/client-workspace-explorer.html?clientId=&path=` | `client-workspaces/{data,paths,file-view}.js`、对应页面 JS | 按 client 注册/解除工作区、目录浏览、文件只读预览（代码高亮与行号、Mermaid、图片）、当前文本/图片下载与全屏阅读、新建一级目录、登记当前目录 |
 | `CMP-keys` | `pages/keys.html` | `keys.js` | git/LLM Key 列表、添加、掩码、校验、绑定用途、删除 |
 
 ### 2.2 共享模块与基础设施
@@ -54,7 +54,7 @@ updated: 2026-12-23
 | 运行数据服务 | `assets/js/run/data.js` | `CMP-run-data` §0 的 16 个操作 + 状态词表（含 `queued` 活动态） | B4 run 唯一读写入口；页面不得直接 `fetch /api/v1/runs*`；含初始资料上传/删除/列表/内容 URL 与 client 文件/session 只读方法；规格见 `components/run-data/spec.md` |
 | Markdown 编辑器适配 | `assets/js/shared/markdown-editor.js` | `mountMarkdown/destroyMarkdown` | Milkdown 7.7.0（`DEP-0001`）唯一入口；Skill 正文与运行意图共用；不泄漏第三方类型 |
 | Markdown 显示渲染 | `assets/js/shared/markdown.js` | `renderMarkdown/renderInline` | 只读渲染模型输出（运行节点消息）；先转义后出标签，链接只放行 http(s)/mailto/站内路径；`mermaid` 围栏输出带源码的占位容器 |
-| 文件预览 | `assets/js/shared/file-preview.js` | 文件头、Markdown/代码/Mermaid/图片/文本/二进制/截断渲染、语言标签与 `enhanceFilePreview` | 运行文件 `CMP-run-files` 与客户端目录浏览共用；不取数、不导航、不宿主全屏；代码/Mermaid 在插入后异步增强，失败只降级 |
+| 文件预览 | `assets/js/shared/file-preview.js` | 文件头（含下载）、Markdown/代码/Mermaid/图片/文本/二进制/截断渲染、语言标签、`filePreviewBodyHtml` 与 `enhanceFilePreview` | 运行文件 `CMP-run-files` 与客户端目录浏览共用；不取数、不导航、不宿主全屏；代码/Mermaid 在插入后异步增强，失败只降级；下载当前完整文本或图片，二进制/截断禁用 |
 | 图片预览 | `assets/js/shared/image-preview.js` | `imageMime/isPreviewableImage/imagePreviewHtml/imageErrorText/enhanceImagePreviews` | 图片格式白名单、`<img>` raw URL 占位、失败诊断与错误文案；成功图片不读入 JS，失败时才取错误响应 |
 | 代码高亮适配 | `assets/js/shared/syntax-highlight.js` | `highlightCode(source, language)` | 封装 `DEP-0002` highlight.js，按需加载、未知语言返回纯文本；第三方类型不外漏 |
 | Mermaid 适配 | `assets/js/shared/mermaid-render.js` | `renderMermaid(container)` | 封装 `DEP-0003` mermaid，按需加载、`securityLevel: strict`；语法/加载失败保留源码并提示 |
@@ -78,7 +78,7 @@ updated: 2026-12-23
 | 运行两页 | `run/data` | B4 `/api/v1/runs*`、启动端点与 `/api/v1/run-inputs` | HTTP，同源 | 唯一读写入口；不推断状态机、不缓存；含初始资料上传/删除/列表/内容 URL、client 文件/session 只读方法（含 `fileRawUrl`）、SSE/raw URL、超时续跑端点 |
 | 客户端工作区两页 | `client-workspaces/data` | `API-63`–`API-70` | HTTP，同源 | 工作区登记/解除、目录列表/读文本/建目录/图片 raw URL 的唯一数据入口；页面不直接 fetch client |
 | 运行文件 / 客户端目录浏览 | `shared/file-preview` | 文件内容预览渲染 | 同步，ESM import | 共用 Markdown/代码/Mermaid/图片/文本/二进制/截断规则；宿主仍各自负责导航与全屏 |
-| 文件图片预览 | `shared/image-preview` | `isPreviewableImage`/`imagePreviewHtml`/`imageErrorText` | 同步 + 浏览器 `<img>` 加载 | 六种图片白名单；成功图片不进 JS，失败才读取错误响应；不提供全屏或下载 |
+| 文件图片预览 | `shared/image-preview` | `isPreviewableImage`/`imagePreviewHtml`/`imageErrorText`/`imageErrorFromResponse` | 同步 + 浏览器 `<img>` 加载 | 六种图片白名单；成功图片不进 JS，失败才读取错误响应；不提供全屏，下载由文件预览在点击时读取原字节 |
 | 文件预览 | `shared/syntax-highlight` | `highlightCode(source, language)` | 同步，ESM import + 按需加载 vendor | 封装 `DEP-0002` highlight.js；未知语言/纯文本返回 null；不暴露第三方类型 |
 | 文件预览 | `shared/mermaid-render` | `renderMermaid(container)` | 同步，ESM import + 按需加载 vendor | 封装 `DEP-0003` mermaid；仅 Mermaid 图触发；失败保留源码并显示错误 |
 | 文件预览 | `shared/vendor-script` | `loadVendorScript(url)` | 同步，ESM import | 只加载登记在 `assets/vendor/` 的本地脚本，同 URL 共用一次；禁止远程 URL |

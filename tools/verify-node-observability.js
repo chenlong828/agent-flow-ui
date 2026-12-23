@@ -7,6 +7,7 @@
  * SSE 用 window.EventSource 替身，便于断言建流/关流与事件注入。
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { startStaticServer, launchBrowser, openPage } from './test-harness.js';
 import { MOCK } from '../assets/js/mock-data.js';
 import { fakeB3, prepareUuidExperts } from './fake-b3.js';
@@ -20,6 +21,7 @@ const RUN_ERROR = 'aaaaaaaa-0000-4000-8000-0000000000f1';
 const RUN_HISTORY = 'aaaaaaaa-0000-4000-8000-000000000005';
 const RUN_MANY = 'aaaaaaaa-0000-4000-8000-000000000007';
 const RUN_PROMPT = 'aaaaaaaa-0000-4000-8000-000000000008';
+const PIXEL_PNG = fs.readFileSync(new URL('../tests/fixtures/images/pixel.png', import.meta.url));
 const WF = '11111111-1111-4111-8111-111111111111';
 const HISTORY_WF = '99999999-9999-4999-8999-999999999999';
 
@@ -1016,6 +1018,78 @@ async function scn0021T19(browser) {
   }
 }
 
+async function waitDownload(page, selector) {
+  const waiting = page.waitForEvent('download');
+  await page.locator(selector).click();
+  return waiting;
+}
+
+/* T20：当前文本/图片文件可下载，文件名与内容正确 */
+async function scn0021T20(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  try {
+    await openNode(page, 'n1');
+    await clickTab(page, 'files');
+    await page.waitForSelector('.modal-screen .rf-item');
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'intent.md' }).click();
+    await page.waitForSelector('.modal-screen .md-body');
+    const textDownload = await waitDownload(page, '.modal-screen [data-act="download-file"]');
+    assert.equal(textDownload.suggestedFilename(), 'intent.md');
+    const textPath = await textDownload.path();
+    assert.ok(textPath, '文本下载应生成临时文件');
+    assert.match(fs.readFileSync(textPath, 'utf8'), /# 启动意图/);
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'logo.png' }).click();
+    await page.waitForSelector('.modal-screen .rf-image[data-image-state="done"] img');
+    const imageDownload = await waitDownload(page, '.modal-screen [data-act="download-file"]');
+    assert.equal(imageDownload.suggestedFilename(), 'logo.png');
+    const imagePath = await imageDownload.path();
+    assert.deepEqual(fs.readFileSync(imagePath), PIXEL_PNG, '图片下载应保持原始字节');
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
+/* T21：二进制/截断文件下载禁用；无效图片下载给出错误且不产生文件 */
+async function scn0021T21(browser) {
+  const ctx = await openRun(browser, RUN_WAIT);
+  const page = ctx.page;
+  const downloads = [];
+  page.on('download', function (item) { downloads.push(item); });
+  try {
+    await openNode(page, 'n1');
+    await clickTab(page, 'files');
+    await page.waitForSelector('.modal-screen .rf-item');
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'archive.zip' }).click();
+    await page.waitForSelector('.modal-screen .rf-preview .rf-empty');
+    assert.equal(await page.locator('.modal-screen [data-act="download-file"]').isDisabled(), true, '二进制文件不应可下载');
+    assert.match(await page.locator('.modal-screen [data-act="download-file"]').getAttribute('title'), /二进制/);
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'big.log' }).click();
+    await page.waitForSelector('.modal-screen .rf-note');
+    assert.equal(await page.locator('.modal-screen [data-act="download-file"]').isDisabled(), true, '截断文本不应下载不完整内容');
+    assert.match(await page.locator('.modal-screen [data-act="download-file"]').getAttribute('title'), /超过 1 MiB/);
+
+    await page.locator('.modal-screen .rf-item', { hasText: 'not-image.png' }).click();
+    await page.waitForSelector('.modal-screen .rf-image[data-image-state="error"]');
+    assert.equal(await page.locator('.modal-screen [data-act="download-file"]').isDisabled(), false, '图片下载按钮应由 raw 端点校验后报错');
+    const toastWait = page.waitForSelector('.toast');
+    await page.locator('.modal-screen [data-act="download-file"]').click();
+    await toastWait;
+    assert.match(await page.locator('.toast').last().innerText(), /不支持的图片格式/);
+    assert.equal(downloads.length, 0, '无效图片下载不应产生文件');
+
+    noErrors(ctx);
+  } finally {
+    await page.close();
+  }
+}
+
 const TESTS = [
   ['SCN-0021-T1', '正', '页头任务文件与节点四 Tab、文件根切换与 Markdown', scn0021T1],
   ['SCN-0021-T2', '正', '代码/二进制/截断、目录懒加载与跨 Tab 保持', scn0021T2],
@@ -1035,7 +1109,9 @@ const TESTS = [
   ['SCN-0021-T16', '正', '代码高亮与行号；Markdown mermaid 围栏与 .mmd 文件渲染', scn0021T16],
   ['SCN-0021-T17', '反', 'Mermaid 语法错误保留源码并提示；纯文本预览不因高亮报错', scn0021T17],
   ['SCN-0021-T18', '正', '真实 PNG 图片用同源 raw URL 直接展示', scn0021T18],
-  ['SCN-0021-T19', '反', '图片 415/413/409/404 错误文案与失败后恢复预览', scn0021T19]
+  ['SCN-0021-T19', '反', '图片 415/413/409/404 错误文案与失败后恢复预览', scn0021T19],
+  ['SCN-0021-T20', '正', '当前 Markdown 与图片可下载，文件名/文本/字节正确', scn0021T20],
+  ['SCN-0021-T21', '反', '二进制/截断文件下载禁用；无效图片下载报错且不产生文件', scn0021T21]
 ];
 
 (async () => {

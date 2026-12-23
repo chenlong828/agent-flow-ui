@@ -222,9 +222,10 @@ function renderPreview(ctx) {
   const file = state.file;
   if (!file) return;
   const imageUrl = fileRawUrl(ctx.clientId, file.path || state.selected.path);
-  ctx.els.preview.innerHTML = filePreviewHeadHtml(file, state.selected.name) +
-    filePreviewNoteHtml(file) + filePreviewBodyHtml(file, { imageUrl });
-  enhanceFilePreview(ctx.els.preview);
+  const previewOptions = { file: file, imageUrl: imageUrl };
+  ctx.els.preview.innerHTML = filePreviewHeadHtml(file, state.selected.name, previewOptions) +
+    filePreviewNoteHtml(file) + filePreviewBodyHtml(file, previewOptions);
+  enhanceFilePreview(ctx.els.preview, previewOptions);
 }
 
 async function loadDirectory(ctx) {

@@ -10,7 +10,7 @@ updated: 2026-12-23
 
 # SCN-0029 客户端工作区注册、目录浏览与文件查看
 
-> 状态：verified（2026-12-23）。需求：`REQ-0040` / `REQ-0043` / `REQ-0044`。历史工序与交互设计见 `history/works/2026-12-19-client-workspaces/interaction-design.md`。
+> 状态：verified（2026-12-23）。需求：`REQ-0040` / `REQ-0043` / `REQ-0044` / `REQ-0046`。历史工序与交互设计见 `history/works/2026-12-19-client-workspaces/interaction-design.md`。
 
 ## 入口
 
@@ -23,10 +23,10 @@ updated: 2026-12-23
 1. 工作区页先读 `/harnesses?limit=200` 得到可选的已绑定 `clientId` 节点；未选择客户端节点时不展示任何工作区、不调 `API-63`；选择后只读取该 client 的 `GET /clients/{clientId}/workspaces`，不加载其他 client、不提供「全部客户端」。切换 client 时清空搜索与上一个 client 的列表；可按当前 client 的名称/路径搜索。
 2. 选中 client 后，选中头提供「浏览该节点目录」；顶部「手动登记」弹窗锁定当前 client，填写名称与绝对路径后登记，未选 client 或无已绑定 client 时不可用并说明原因。登记成功后刷新当前 client 列表；重复名称/路径按 `409 workspace_conflict` 的 `details.field` 显示字段错误。
 3. 目录浏览：未带 `path` 时调用 `GET /clients/{clientId}/files` 取 home；带 `path` 时进入该路径；点击目录逐层进入，支持「主目录」、面包屑/绝对路径跳转与刷新；列出 `entries` 的名称、类型、大小/时间，`truncated` 时显示「目录条目超过 2000 条，仅显示前 2000 条」。
-4. 文件查看：点击文本文件调用 `GET /clients/{clientId}/files/content?path=<绝对路径>`；Markdown 按 Markdown 渲染（`mermaid` 围栏异步渲染为图），其他文本按带行号栏的代码预览展示并由按需加载的 highlight.js 高亮，`.mmd`/`.mermaid` 文件直接渲染 Mermaid，未知语言与纯文本保持原文；Mermaid 语法/加载失败时保留源码并提示；受支持图片（PNG/JPEG/GIF/WebP/BMP/AVIF）用同源 `API-70` raw URL 通过 `<img>` 直接加载，失败时按响应显示类型不支持、超限、文件不存在、能力缺失或工作区文件面未开启；其他二进制只显示元数据与「二进制文件，暂不支持预览」，`truncated` 时提示已截断。文件视图提供「全屏阅读」：100% 视口、文件列表可折叠、Esc 只退出阅读层，行为与 `CMP-run-files` 一致；图片不在全屏阅读范围内。
+4. 文件查看：点击文本文件调用 `GET /clients/{clientId}/files/content?path=<绝对路径>`；Markdown 按 Markdown 渲染（`mermaid` 围栏异步渲染为图），其他文本按带行号栏的代码预览展示并由按需加载的 highlight.js 高亮，`.mmd`/`.mermaid` 文件直接渲染 Mermaid，未知语言与纯文本保持原文；Mermaid 语法/加载失败时保留源码并提示；受支持图片（PNG/JPEG/GIF/WebP/BMP/AVIF）用同源 `API-70` raw URL 通过 `<img>` 直接加载，失败时按响应显示类型不支持、超限、文件不存在、能力缺失或工作区文件面未开启；其他二进制只显示元数据与「二进制文件，暂不支持预览」，`truncated` 时提示已截断。文件头「下载」按钮下载当前文本/Markdown/代码/Mermaid（已读取内容）与受支持图片（fetch raw URL 原字节），非图片二进制与截断文本禁用并说明原因，图片下载失败只 Toast 不产生文件。文件视图提供「全屏阅读」：100% 视口、文件列表可折叠、Esc 只退出阅读层，行为与 `CMP-run-files` 一致；图片不在全屏阅读范围内。
 5. 新建目录：对当前目录输入一级目录名，`POST /clients/{clientId}/directories`，不递归、不覆盖；成功后刷新并进入新目录。登记当前目录：路径不是已登记记录时打开名称弹窗，名称默认取目录名，`POST /clients/{clientId}/workspaces` 成功后更新「已登记」状态；路径已经登记时只显示所属工作区名称，不重复提交。
 6. 解除登记：在注册列表对记录二次确认，`DELETE /clients/{clientId}/workspaces/{workspaceId}` 成功后从列表移除；提示明确「只解除登记，不删除 client 上的目录；运行和实例仍保留原路径」，表单/列表失败后按服务端响应提示，不本地猜测删除结果。
-7. 失败路径：client 未连接或未声明 `workspace-files` 时显示明确「未连接/未开启能力」状态，不能显示为空目录；`403 file_permission_denied`、`404 file_not_found`、`404 parent_not_found`、`409 path_exists`、`415 unsupported_file` 等分别显示错误，`workspace-files` 能力不满足时注册列表与手动登记仍可用；`API-63`–`API-65` 不因 client 离线而不可用。Mermaid 语法错误或高亮/图库加载失败时保留源码并提示，不抛页面错误，不影响再次选择其他文件。图片 raw 失败按响应显示「不支持的图片格式」「图片超过 8 MiB 预览上限」「工作区文件面未开启」「执行节点暂不支持图片预览」等文案，不阻塞文件列表与其他文件预览。
+7. 失败路径：client 未连接或未声明 `workspace-files` 时显示明确「未连接/未开启能力」状态，不能显示为空目录；`403 file_permission_denied`、`404 file_not_found`、`404 parent_not_found`、`409 path_exists`、`415 unsupported_file` 等分别显示错误，`workspace-files` 能力不满足时注册列表与手动登记仍可用；`API-63`–`API-65` 不因 client 离线而不可用。Mermaid 语法错误或高亮/图库加载失败时保留源码并提示，不抛页面错误，不影响再次选择其他文件。图片 raw 失败按响应显示「不支持的图片格式」「图片超过 8 MiB 预览上限」「工作区文件面未开启」「执行节点暂不支持图片预览」等文案，不阻塞文件列表与其他文件预览；图片下载失败只显示 Toast，不生成错误文件。
 
 ## 不可变引用
 
@@ -34,12 +34,12 @@ updated: 2026-12-23
 - `Workspace` / `WorkspaceDirectoryListing` / `WorkspaceFileContent` 的 DTO 字段与 `truncated` 语义；不向 DTO 添加页面推导字段。
 - `client` 文件面要求已 poll 且声明 `workspace-files`；文件内容不落盘、页面不持久化、不直连 client。
 - 工作区页同一时刻只查看一个 client；未选 client 不请求 `API-63`，选择切换不得保留上一个 client 的列表；不提供跨 client 汇总，不要求后端聚合端点。
-- 文件预览与全屏阅读的既有不变量（`CMP-run-files` 的 `SCN-0021` 行为）：只读、二进制/截断/2000 条提示、Esc 只退阅读层；不新增文件编辑、下载或终端入口；代码高亮/Mermaid 只消费现有 `content`，图片只消费 `API-70` raw URL，不新增文件 DTO；图片不在全屏阅读范围内。
+- 文件预览与全屏阅读的既有不变量（`CMP-run-files` 的 `SCN-0021` 行为）：只读、二进制/截断/2000 条提示、Esc 只退阅读层；不新增文件编辑或终端入口；文本下载只消费已读取的完整 `content`，图片与图片下载只消费 `API-70` raw URL，不新增文件 DTO；图片不在全屏阅读范围内。
 - 不改变 `CMP-workspaces` 的隐藏 MOCK 演示页与 `SCN-0010` 的现有断言；新页面不复用 `MOCK` 数据。
 
 ## 测试
 
-执行层：Playwright WebKit + fake B1 测试替身；`node tools/verify-client-workspaces.js SCN-0029`。最近一次执行：2026-12-23，9/9 通过。
+执行层：Playwright WebKit + fake B1 测试替身；`node tools/verify-client-workspaces.js SCN-0029`。最近一次执行：2026-12-23，11/11 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
@@ -52,3 +52,5 @@ updated: 2026-12-23
 | SCN-0029-T7 | 反 | Mermaid 语法错误保留源码并显示错误且不留下 SVG；纯文本预览不因高亮库加载而报错 | `tools/verify-client-workspaces.js#scn0029T7` |
 | SCN-0029-T8 | 正 | 真实 2×2 PNG 通过 `API-70` raw URL 在 `<img>` 中展示（naturalWidth 2），不进入全屏阅读 | `tools/verify-client-workspaces.js#scn0029T8` |
 | SCN-0029-T9 | 反 | 图片 415 与 403（工作区文件面未开启）显示错误文案，失败后其他图片仍可预览 | `tools/verify-client-workspaces.js#scn0029T9` |
+| SCN-0029-T10 | 正 | 当前 Markdown 文本与图片可下载，文件名正确且字节/内容一致 | `tools/verify-client-workspaces.js#scn0029T10` |
+| SCN-0029-T11 | 反 | 二进制/截断文件下载按钮禁用；无效图片下载报错且不产生文件 | `tools/verify-client-workspaces.js#scn0029T11` |

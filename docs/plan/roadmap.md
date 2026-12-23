@@ -46,6 +46,7 @@ updated: 2026-12-23
 | M32 | 同工作区多运行排队与人工等待调度（UI）：`queued` 活动态、排队横幅与轮询、确认/续跑排队提示、`waiting_resume` 文案更新与旧 `run_conflict` 映射移除 | 已完成（2026-12-22；SCN-0004 32/32、`tests/shared` 7/7、`npm run test:gate` 通过） | `REQ-0042` / `SCN-0004` / `history/works/2026-12-22-workspace-run-scheduling/` |
 | M33 | 文件预览代码高亮、行号与 Mermaid：共享预览增强、运行文件与客户端工作区接入、highlight.js/mermaid 依赖准入 | 已完成（2026-12-22；SCN-0021 17/17、SCN-0029 7/7、依赖/文档/场景门禁通过） | `REQ-0043` / `SCN-0021` / `SCN-0029` / `history/works/2026-12-22-file-preview-rendering/` |
 | M34 | 文件预览图片原始字节接入：BFF 图片 raw 流式、数据层 `fileRawUrl`、共享图片预览与两端宿主、`API-69`/`API-70` 错误诊断 | 已完成（2026-12-23；SCN-0021 19/19、SCN-0029 9/9、`tests/bff` 19/19、`test:gate` 通过；真实 dev `API-70`→BFF→UI 图片走查通过） | `REQ-0044` / `SCN-0021` / `SCN-0029` / `history/works/2026-12-23-image-preview-ui/` |
+| M35 | 文件预览下载当前文件：文本/图片下载、二进制与截断禁用、按钮进入普通/全屏阅读文件头 | 已完成（2026-12-23；SCN-0021 21/21、SCN-0029 11/11、真实 dev 文本/图片下载走查通过） | `REQ-0046` / `SCN-0021` / `SCN-0029` / `history/works/2026-12-23-file-preview-download/` |
 
 > **M1 追溯与验收（2026-10-23 用户要求）**：10 个页面组件已补 `REQ-0002..0011` + M1 场景，组件 frontmatter 反查、`check-docs` 强制。`tools/verify-m1-scenarios.js` 覆盖 10 场景 × 3 正 1 反，40/40 通过；SCN 转 `verified`、REQ 转 `delivered`，R7/R10 关闭。详见 `history/works/2026-10-23-m1-scenario-verification/result.md`。
 
