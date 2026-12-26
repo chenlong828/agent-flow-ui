@@ -17,6 +17,8 @@ import {
   setDirectoryTruncated
 } from './fake-client-workspaces.js';
 
+import { handleSchedule, resetSchedule } from './fake-schedule.js';
+
 const SEED = {};
 for (const k of Object.keys(MOCK)) {
   if (typeof MOCK[k] !== 'function') SEED[k] = structuredClone(MOCK[k]);
@@ -1661,6 +1663,7 @@ const PIXEL_PNG = fs.readFileSync(new URL('../tests/fixtures/images/pixel.png', 
     var u = raw.split('?')[0].replace(/^\/+|\/+$/g, '');
     var parts = u.split('/').filter(Boolean);
     if (parts[0] === 'clients') return Promise.resolve(handleClientWorkspaces(method, parts, query, body));
+    if (parts[0] === 'triggers' || parts[0] === 'scheduled-tasks') return Promise.resolve(handleSchedule(method, parts, query, body, headers));
     if (parts[0] === 'harnesses' && parts.length === 3 && parts[2] === 'client' && method === 'PATCH') {
       return harnessBinding(decodeURIComponent(parts[1]), body, headers);
     }
@@ -1714,5 +1717,6 @@ export function resetFakeB1() {
   bundleImportCount = 0;
   drafts = Object.create(null);
   resetClientWorkspaces();
+  resetSchedule();
   for (const k of Object.keys(SEED)) MOCK[k] = structuredClone(SEED[k]);
 }

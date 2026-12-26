@@ -23,7 +23,7 @@ import {
 } from '../run/data.js';
 import { launchInputsFieldHTML, mountLaunchInputs } from '../run/views/launch-inputs.js';
 import { createLaunchPrefs } from '../run/launch-prefs.js';
-import { listWorkspaces, errorText as workspaceErrorText } from '../client-workspaces/data.js';
+import { mountWorkspacePicker, workspacePickerHtml } from '../shared/workspace-picker.js';
 
 const { esc, icon, tag } = DF;
 const runs = createRunData();
@@ -378,204 +378,6 @@ function stopRun(id) {
 
 /* ---------------- 发起运行 ---------------- */
 
-/* 工作区路径选择器：输入框保底可手输，右侧下拉列出当前执行节点的历史路径；
- * 列表项右侧小叉只删除该条历史，不改输入框内容。返回清理函数，弹窗关闭时移除全局监听。 */
-function pickerClientId(ctx) {
-  const h = ctx.harnessMap.get(ctx.harnessSel.value);
-  return h && h.clientId ? h.clientId : null;
-}
-
-function pickerRegisteredHtml(reg, clientId) {
-  let html = '<div class="ws-group-title">已登记工作区</div>';
-  if (reg.clientId !== clientId || reg.status === 'idle' || reg.status === 'loading') {
-    return html + '<div class="ws-reg-empty">正在加载已登记工作区…</div>';
-  }
-  if (reg.status === 'error') {
-    return html + '<div class="ws-reg-error">' + esc(reg.error || '已登记工作区加载失败') +
-      '<button type="button" class="ws-reg-retry" data-reg-retry>重试</button></div>';
-  }
-  if (!reg.items.length) {
-    return html + '<div class="ws-reg-empty">该节点暂无已登记工作区 ' +
-      '<a class="ws-reg-link" href="client-workspaces.html?clientId=' + encodeURIComponent(clientId) +
-      '" target="_blank" rel="noopener">去管理工作区</a></div>';
-  }
-  return html + reg.items.map(function (ws) {
-    return '<div class="ws-reg-item" role="button" tabindex="0" data-reg-path="' + esc(ws.path) + '" title="' + esc(ws.path) + '">' +
-      '<span class="ws-reg-name">' + esc(ws.name) + '</span>' +
-      '<span class="ws-reg-path mono">' + esc(ws.path) + '</span></div>';
-  }).join('');
-}
-
-function pickerRenderList(ctx) {
-  const clientId = pickerClientId(ctx);
-  if (!clientId) {
-    ctx.pop.innerHTML = '<div class="ws-path-empty">请先选择已绑定执行节点的 Harness</div>';
-    return;
-  }
-  const paths = launchPrefs.workspacePaths(clientId);
-  let html = pickerRegisteredHtml(ctx.reg, clientId);
-  html += '<div class="ws-group-title">本机最近使用</div>';
-  if (!paths.length) {
-    html += '<div class="ws-path-empty">该执行节点暂无历史路径<div class="hint">发起运行成功后会记录，最多保留 10 条</div></div>';
-  } else {
-    html += paths.map(function (path) {
-      return '<div class="ws-path-item" data-path="' + esc(path) + '">' +
-        '<span class="ws-path-text mono" title="' + esc(path) + '">' + esc(path) + '</span>' +
-        '<button type="button" class="ws-path-del" data-del="' + esc(path) + '" title="从最近路径中删除" aria-label="删除 ' + esc(path) + '">' +
-        icon('x', 12) + '</button></div>';
-    }).join('');
-  }
-  ctx.pop.innerHTML = html;
-}
-
-/* 列表在弹层主体内展开：优先向下，空间不足时向上或收窄高度，避免被 .d-body 裁切。 */
-function pickerPlace(ctx) {
-  const bodyBox = ctx.body.getBoundingClientRect();
-  const inputBox = ctx.input.getBoundingClientRect();
-  const below = bodyBox.bottom - inputBox.bottom - 16;
-  const above = inputBox.top - bodyBox.top - 16;
-  ctx.pop.style.top = '';
-  ctx.pop.style.bottom = '';
-  if (below < 140 && above > below) {
-    ctx.pop.style.top = 'auto';
-    ctx.pop.style.bottom = 'calc(100% + 4px)';
-    ctx.pop.style.maxHeight = Math.max(100, Math.min(240, above)) + 'px';
-  } else {
-    ctx.pop.style.maxHeight = Math.max(100, Math.min(240, below)) + 'px';
-  }
-}
-
-function pickerFetchRegistered(ctx, force) {
-  const clientId = pickerClientId(ctx);
-  if (!clientId) {
-    ctx.reg.status = 'idle';
-    ctx.reg.items = [];
-    ctx.reg.error = null;
-    ctx.reg.clientId = null;
-    ctx.reg.seq++;
-    if (!ctx.pop.hidden) pickerRenderList(ctx);
-    return;
-  }
-  if (!force && ctx.reg.status === 'ready' && ctx.reg.clientId === clientId) return;
-  const seq = ++ctx.reg.seq;
-  ctx.reg.status = 'loading';
-  ctx.reg.items = [];
-  ctx.reg.error = null;
-  ctx.reg.clientId = clientId;
-  if (!ctx.pop.hidden) { pickerRenderList(ctx); pickerPlace(ctx); }
-  listWorkspaces(clientId).then(function (page) {
-    if (ctx.disposed || seq !== ctx.reg.seq) return;
-    ctx.reg.status = 'ready';
-    ctx.reg.items = page && Array.isArray(page.items) ? page.items : [];
-    ctx.reg.error = null;
-    if (!ctx.pop.hidden) { pickerRenderList(ctx); pickerPlace(ctx); }
-  }).catch(function (err) {
-    if (ctx.disposed || seq !== ctx.reg.seq) return;
-    ctx.reg.status = 'error';
-    ctx.reg.items = [];
-    ctx.reg.error = workspaceErrorText(err, 'list');
-    if (!ctx.pop.hidden) { pickerRenderList(ctx); pickerPlace(ctx); }
-  });
-}
-
-function pickerSetOpen(ctx, open) {
-  ctx.pop.hidden = !open;
-  ctx.toggle.setAttribute('aria-expanded', String(open));
-  if (!open) return;
-  pickerRenderList(ctx);
-  pickerPlace(ctx);
-  pickerFetchRegistered(ctx, true);
-}
-
-function pickerSelectPath(ctx, path) {
-  ctx.input.value = path;
-  pickerSetOpen(ctx, false);
-  ctx.input.focus();
-}
-
-function pickerOnDocDown(ctx, e) {
-  if (!ctx.wrap.contains(e.target)) pickerSetOpen(ctx, false);
-}
-
-function pickerOnKey(ctx, e) {
-  if (ctx.pop.hidden) return;
-  if (e.key === 'Escape') { e.stopPropagation(); pickerSetOpen(ctx, false); return; }
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  const item = e.target.closest && e.target.closest('.ws-reg-item');
-  if (!item) return;
-  e.preventDefault();
-  pickerSelectPath(ctx, item.getAttribute('data-reg-path') || '');
-}
-
-function pickerOnResize(ctx) {
-  if (!ctx.pop.hidden) pickerPlace(ctx);
-}
-
-function pickerOnPopClick(ctx, e) {
-  const del = e.target.closest('[data-del]');
-  if (del) {
-    e.stopPropagation();
-    launchPrefs.forgetWorkspacePath(pickerClientId(ctx), del.dataset.del);
-    pickerRenderList(ctx);
-    return;
-  }
-  if (e.target.closest('[data-reg-retry]')) {
-    e.stopPropagation();
-    pickerFetchRegistered(ctx, true);
-    return;
-  }
-  const regItem = e.target.closest('[data-reg-path]');
-  if (regItem) {
-    pickerSelectPath(ctx, regItem.getAttribute('data-reg-path') || '');
-    return;
-  }
-  const item = e.target.closest('[data-path]');
-  if (item) pickerSelectPath(ctx, item.dataset.path);
-}
-
-function mountWorkspacePicker(body, harnesses) {
-  const input = body.querySelector('#rn-path');
-  const toggle = body.querySelector('#rn-path-toggle');
-  const pop = body.querySelector('#rn-path-pop');
-  const wrap = body.querySelector('#rn-path-wrap');
-  const harnessSel = body.querySelector('#rn-harness');
-  if (!input || !toggle || !pop || !wrap || !harnessSel) return null;
-  const ctx = {
-    body: body,
-    input: input,
-    toggle: toggle,
-    pop: pop,
-    wrap: wrap,
-    harnessSel: harnessSel,
-    harnessMap: new Map(harnesses.map(function (h) { return [h.id, h]; })),
-    reg: { status: 'idle', items: [], error: null, clientId: null, seq: 0 },
-    disposed: false
-  };
-
-  toggle.onclick = function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    pickerSetOpen(ctx, pop.hidden);
-  };
-  pop.onclick = function (e) { pickerOnPopClick(ctx, e); };
-  harnessSel.addEventListener('change', function () { if (!pop.hidden) pickerFetchRegistered(ctx, true); });
-
-  const onDocDown = function (e) { pickerOnDocDown(ctx, e); };
-  const onResize = function () { pickerOnResize(ctx); };
-  const onKey = function (e) { pickerOnKey(ctx, e); };
-  document.addEventListener('mousedown', onDocDown);
-  window.addEventListener('resize', onResize);
-  wrap.addEventListener('keydown', onKey);
-
-  return function dispose() {
-    ctx.disposed = true;
-    ctx.reg.seq++;
-    document.removeEventListener('mousedown', onDocDown);
-    window.removeEventListener('resize', onResize);
-    wrap.removeEventListener('keydown', onKey);
-  };
-}
-
 /* ---------------- 发起运行（含图片初始资料） ---------------- */
 
 function launchBodyHTML(wfList, harnesses, usable) {
@@ -594,11 +396,7 @@ function launchBodyHTML(wfList, harnesses, usable) {
       '<select class="inp" id="rn-harness">' + options + '</select>',
       { required: true, hint: usable.length ? '只列出已绑定执行节点且启用的 Harness' : '没有可用的执行节点：请先在 Harness 详情登记 clientId 与凭据' }) +
     DF.field('工作区路径',
-      '<div class="ws-path" id="rn-path-wrap">' +
-        '<input class="inp mono" id="rn-path" value="' + esc(DEFAULT_WORKSPACE_PATH) + '" placeholder="/abs/path/on/client" autocomplete="off">' +
-        '<button type="button" class="ws-path-toggle" id="rn-path-toggle" title="选择最近使用的工作区路径" aria-label="选择最近使用的工作区路径" aria-expanded="false">' + icon('down', 14) + '</button>' +
-        '<div class="ws-path-pop" id="rn-path-pop" hidden></div>' +
-      '</div>',
+      workspacePickerHtml('rn', DEFAULT_WORKSPACE_PATH),
       { required: true, hint: '执行节点上的绝对路径；默认带出该节点最近一条，下拉可选已登记工作区或最近 10 条本机历史，同一 clientId + 路径已有实例时复用' }) +
     DF.field('启动意图（Markdown）',
       '<div class="rn-editor" id="rn-intent"></div>',
@@ -624,7 +422,7 @@ function mountLaunchForm(body, harnesses, usable) {
   body.querySelector('#rn-remember-intent').checked = storedIntent.remember;
   state.intent = storedIntent.remember ? storedIntent.markdown : '';
 
-  state.wsPickerDispose = mountWorkspacePicker(body, harnesses);
+  state.wsPickerDispose = mountWorkspacePicker({ body: body, harnesses: harnesses, harnessSelect: harnessSel, prefs: launchPrefs, prefix: 'rn' });
   state.editor = null;
   state.launchView = mountLaunchInputs(body, {
     upload: function (file, opts) { return runs.uploadInput(file, opts); },

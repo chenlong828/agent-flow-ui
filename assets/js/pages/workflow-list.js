@@ -9,6 +9,7 @@ import { DF } from '../ui.js';
 import { API } from '../api.js';
 import { createWorkflowData, errorText } from '../workflow/data.js';
 import { minimalGraph } from '../workflow/model.js';
+import { openReferenceConflict } from '../shared/reference-dialog.js';
 
 const { esc, icon, tag, toast } = DF;
 const data = createWorkflowData();
@@ -365,7 +366,7 @@ function removeWorkflow(w) {
     title: '删除工作流',
     danger: true,
     okText: '删除',
-    html: '确定删除 <b>' + esc(w.name) + '</b>（r' + w.revision + '）？<br>删除后不可恢复；不会自动迁移旧图。<br>被未结束的运行引用时不能删除；已结束的运行保留快照，不影响历史页。'
+    html: '确定删除 <b>' + esc(w.name) + '</b>（r' + w.revision + '）？<br>删除后不可恢复；不会自动迁移旧图。<br>被未结束的运行或计划任务引用时不能删除；已结束的运行保留快照，不影响历史页。'
   }).then(async function (ok) {
     if (!ok) return;
     try {
@@ -373,7 +374,7 @@ function removeWorkflow(w) {
       toast('已删除「' + w.name + '」', 'ok');
       load(false);
     } catch (err) {
-      toast(errorText(err), 'err');
+      if (!openReferenceConflict(err)) toast(errorText(err), 'err');
     }
   });
 }

@@ -5,7 +5,7 @@ status: verified
 flow: navigation
 scenario: SCN-0020
 execution: playwright
-updated: 2026-12-20
+updated: 2026-12-26
 ---
 
 # SCN-0020 MOCK 演示页关闭与演示模式
@@ -19,7 +19,7 @@ updated: 2026-12-20
 ## 运行序
 
 1. 地址不带 `demo` 参数：`renderShell` 过滤 `mockOnly` 导航项（效能看板 / 个人 Key 管理）；live「客户端节点」与「工作区」入口始终显示。旧工作区配置 MOCK 页的导航入口已由 live 工作区替代（`REQ-0040`），但页面仍可直达：直达上述四页时，页面模块先调 `mockPageGate`，只渲染「该页面由演示数据驱动，已临时关闭」占位与「以演示模式打开」入口。
-2. 点击占位入口：地址追加 `?demo=1`，`demoOn` 写入 sessionStorage `df-demo-pages`，同页恢复真实页面；同标签页内跨页保持演示模式，导航 9 项（默认 7 项 + 效能看板 + 个人 Key 管理）。
+2. 点击占位入口：地址追加 `?demo=1`，`demoOn` 写入 sessionStorage `df-demo-pages`，同页恢复真实页面；同标签页内跨页保持演示模式，导航 11 项（默认 9 项 + 效能看板 + 个人 Key 管理）。
 3. 地址带 `?demo=0`：清除标记，当前页回到占位，导航隐藏效能看板与个人 Key 管理两项；live 工作区保持显示。
 4. 用户区菜单的「个人 Key 管理」始终保留；关闭状态点击落到 `keys.html` 占位页，由占位页再给出演示入口。
 
@@ -33,11 +33,11 @@ updated: 2026-12-20
 
 ## 测试
 
-执行层：真实引擎（Playwright WebKit）；可执行：`node tools/verify-mock-pages.js`。最近一次执行：2026-12-20，22/22 通过。
+执行层：真实引擎（Playwright WebKit）；可执行：`node tools/verify-mock-pages.js`。最近一次执行：2026-12-26，22/22 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
 | SCN-0020-T1 | 正 | 四个 MOCK 页直达显示占位页（`#mock-demo-open`），不渲染业务表格，零运行时错误 | `tools/verify-mock-pages.js#T1` |
-| SCN-0020-T2 | 正 | 默认导航 7 项（客户端节点 / 工作区为 live 项，不含旧 MOCK 工作区入口与另两项演示入口）；用户区菜单仍为「个人 Key 管理 / 退出登录」；live 页不出现占位 | `tools/verify-mock-pages.js#T2` |
-| SCN-0020-T3 | 正 | 占位页「以演示模式打开」恢复同页真实内容；导航 9 项（含 live 工作区与恢复的两项演示入口）；同标签页跨页保持；`?demo=0` 回到占位 | `tools/verify-mock-pages.js#T3` |
+| SCN-0020-T2 | 正 | 默认导航 9 项（含客户端节点 / 计划任务 / 触发器 / 工作区等 live 项，不含旧 MOCK 工作区入口与另两项演示入口）；用户区菜单仍为「个人 Key 管理 / 退出登录」；live 页不出现占位 | `tools/verify-mock-pages.js#T2` |
+| SCN-0020-T3 | 正 | 占位页「以演示模式打开」恢复同页真实内容；导航 11 项（含 live 工作区与恢复的两项演示入口）；同标签页跨页保持；`?demo=0` 回到占位 | `tools/verify-mock-pages.js#T3` |
 | SCN-0020-T4 | 反 | 演示模式不写 localStorage；新标签页不继承，仍显示占位页 | `tools/verify-mock-pages.js#T4` |

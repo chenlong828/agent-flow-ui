@@ -16,8 +16,8 @@ docs/
 │   ├── product.md / architecture.md
 │   ├── dependencies.md               ← 运行时依赖准入清单（DEP-xxxx + 机读 JSON）
 │   ├── dev-environment.md / debugging-and-testing.md / code-refactoring.md
-│   ├── components/<id>/spec.md    ← 组件规格（17 个）
-│   └── scenarios/<领域>/<价值流>/<场景>/scenario.md  ← 28 个，索引 _index.md 自动生成
+│   ├── components/<id>/spec.md    ← 组件规格（19 个）
+│   └── scenarios/<领域>/<价值流>/<场景>/scenario.md  ← 32 个，索引 _index.md 自动生成
 ├── works/                         ← 执行：正在做什么（一级只有工序目录）
 └── history/                       ← 记忆：怎么走到这里（冻结只读）
     ├── decisions/                 ← 决策与裁定
@@ -27,7 +27,7 @@ docs/
 
 ## 组件清单（`design/components/` 目录名即组件 ID）
 
-`ui-shell` · `workflow-list` · `workflow-editor` · `workflow-data` · `skills` · `experts` · `harnesses` · `tools` · `instances` · `run-data` · `run-files` · `run-session` · `analytics` · `workspaces` · `client-workspaces` · `keys` · `bff`
+`ui-shell` · `workflow-list` · `workflow-editor` · `workflow-data` · `skills` · `experts` · `harnesses` · `tools` · `instances` · `run-data` · `run-files` · `run-session` · `analytics` · `workspaces` · `client-workspaces` · `keys` · `schedules` · `schedule-data` · `bff`
 
 每个组件目录内 `spec.md` 为入口规格；组件的公开能力以 `CMP-<id>` 引用，场景入口写成 `CMP-<id>/file#symbol`。
 

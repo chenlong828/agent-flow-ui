@@ -2,7 +2,7 @@
 layer: plan
 module: global
 status: current
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # 路线图
@@ -49,6 +49,8 @@ updated: 2026-12-23
 | M35 | 文件预览下载当前文件：文本/图片下载、二进制与截断禁用、按钮进入普通/全屏阅读文件头 | 已完成（2026-12-23；SCN-0021 21/21、SCN-0029 11/11、真实 dev 文本/图片下载走查通过） | `REQ-0046` / `SCN-0021` / `SCN-0029` / `history/works/2026-12-23-file-preview-download/` |
 
 | M36 | 工作区运行队列页：按工作区请求 `running + queued` 真实顺序，`running` 置顶、`queued` 编号，运行/排队均可勾选或行内终止；轮询、入口与失败重试 | 已完成（2026-12-23；SCN-0031 6/6、SCN-0004 32/32、client-workspaces 20/20、scenarios 118/118、smoke 17/17、test:gate 通过） | `REQ-0045` / `SCN-0031` / `history/works/2026-12-23-workspace-run-queue/` |
+
+| M37 | 计划任务与定时触发器 UI：触发器/计划任务两个一级入口，两行条目列表与筛选分页、五种周期表单、计划任务详情与 intent 模板、自动执行记录与轮询、立即执行（可选宏时间）、引用冲突 `scheduled_task` 展示 | 已完成（2026-12-26；SCN-0032 7/7、SCN-0033 8/8、SCN-0034 6/6、schedule-data 9/9、schedule-model 10/10、smoke 20/20、npm test 通过） | `REQ-0047` / `SCN-0032`–`SCN-0034` / `history/works/2026-12-26-scheduled-tasks-ui/` |
 
 > **M1 追溯与验收（2026-10-23 用户要求）**：10 个页面组件已补 `REQ-0002..0011` + M1 场景，组件 frontmatter 反查、`check-docs` 强制。`tools/verify-m1-scenarios.js` 覆盖 10 场景 × 3 正 1 反，40/40 通过；SCN 转 `verified`、REQ 转 `delivered`，R7/R10 关闭。详见 `history/works/2026-10-23-m1-scenario-verification/result.md`。
 

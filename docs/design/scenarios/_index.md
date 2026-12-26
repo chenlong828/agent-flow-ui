@@ -3,7 +3,7 @@ layer: design
 module: global
 status: current
 generated: true
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # 场景索引
@@ -12,10 +12,10 @@ updated: 2026-12-23
 
 ## 统计
 
-- 场景：29
-- 文档用例：193
+- 场景：32
+- 文档用例：214
 - Playwright runner：124
-- 其他执行层：69（引擎 / BFF / 真实 B1）
+- 其他执行层：90（引擎 / BFF / 真实 B1）
 
 ## 清单
 
@@ -50,3 +50,6 @@ updated: 2026-12-23
 | SCN-0029 | SCN-0029 客户端工作区注册、目录浏览与文件查看 | workspace / client-workspace | verified | `design/scenarios/workspace/client-workspace/manage-client-workspaces/scenario.md` |
 | SCN-0030 | SCN-0030 发起运行选择已登记工作区 | operations / instances | verified | `design/scenarios/operations/instances/start-run-from-registered-workspace/scenario.md` |
 | SCN-0031 | SCN-0031 工作区运行队列查看与终止 | operations / instances | verified | `design/scenarios/operations/instances/workspace-run-queue/scenario.md` |
+| SCN-0032 | SCN-0032 定时触发器管理 | operations / scheduled-tasks | verified | `design/scenarios/operations/scheduled-tasks/manage-triggers/scenario.md` |
+| SCN-0033 | SCN-0033 计划任务管理 | operations / scheduled-tasks | verified | `design/scenarios/operations/scheduled-tasks/manage-scheduled-tasks/scenario.md` |
+| SCN-0034 | SCN-0034 计划任务执行与记录 | operations / scheduled-tasks | verified | `design/scenarios/operations/scheduled-tasks/run-scheduled-task/scenario.md` |

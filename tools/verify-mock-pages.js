@@ -44,8 +44,8 @@ const navLabels = (page) => page.locator('.sidebar .nav-item .lbl').allTextConte
   await page.goto(base + 'workflow-list.html', { waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
   let labels = await navLabels(page);
-  ok(labels.join('|') === '工作流|专家管理|Skill 库|客户端节点|工具与集成|运行实例|工作区',
-    '默认导航 7 项：客户端节点与 live 工作区可见，旧 MOCK 工作区入口已移除（' + labels.join('|') + '）');
+  ok(labels.join('|') === '工作流|专家管理|Skill 库|客户端节点|工具与集成|运行实例|计划任务|触发器|工作区',
+    '默认导航 9 项：客户端节点、计划任务、触发器与 live 工作区可见，旧 MOCK 工作区入口已移除（' + labels.join('|') + '）');
   const menu = await page.evaluate(() => {
     document.getElementById('df-user').click();
     const m = document.querySelector('.menu');
@@ -68,8 +68,8 @@ const navLabels = (page) => page.locator('.sidebar .nav-item .lbl').allTextConte
   const keyRows = await page.locator('#ky-list tbody tr').count();
   ok(keyRows > 0, 'Key 列表渲染 ' + keyRows + ' 行');
   labels = await navLabels(page);
-  ok(labels.length === 9 && labels.includes('效能看板') && labels.includes('工作区') && !labels.includes('工作区配置'),
-    '演示模式下导航共 9 项：恢复效能看板/Key，live 工作区保持可见（' + labels.join('|') + '）');
+  ok(labels.length === 11 && labels.includes('效能看板') && labels.includes('工作区') && !labels.includes('工作区配置'),
+    '演示模式下导航共 11 项：恢复效能看板/Key，live 工作区保持可见（' + labels.join('|') + '）');
   await page.goto(base + 'analytics.html', { waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
   ok((await page.locator('.stat-card').count()) > 0, '同标签页进入效能看板仍为演示模式（KPI 卡已渲染）');
