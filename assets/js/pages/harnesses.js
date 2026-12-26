@@ -386,7 +386,7 @@ import { openReferenceConflict } from '../shared/reference-dialog.js';
       title: '删除 Harness',
       danger: true,
       okText: '确认删除',
-      html: '确定删除 <b>' + DF.esc(h.name) + '</b>（' + DF.esc(h.address) + '）？删除后不可恢复；仍被工具、计划任务或未结束的运行引用时将删除失败。' +
+      html: '确定删除 <b>' + DF.esc(h.name) + '</b>（' + DF.esc(h.address) + '）？删除后不可恢复；仍被工具、预定义任务或未结束的运行引用时将删除失败。' +
         (h.clientId
           ? '<div class="sub" style="margin-top:6px">该节点已绑定 client「' + DF.esc(h.clientId) +
             '」；工作区记录不会随节点删除，重新绑定同一 clientId 后可继续访问。</div>'

@@ -6,7 +6,7 @@
  * 测试通过真实 HTTP 路由注入响应，不读取页面内部状态。
  */
 
-import { scheduledTaskReferenceText } from './shared/reference-text.js';
+import { scheduleReferenceText } from './shared/reference-text.js';
 
   var BASE = '/api/v1';
   var PATH = { harness: '/harnesses', tool: '/tools', skill: '/skills', expert: '/experts' };
@@ -246,7 +246,7 @@ import { scheduledTaskReferenceText } from './shared/reference-text.js';
 
   function conflictErrorText(error) {
     var refs = error.details && Array.isArray(error.details.references) ? error.details.references : [];
-    var scheduleText = scheduledTaskReferenceText(error);
+    var scheduleText = scheduleReferenceText(error);
     if (scheduleText) return scheduleText;
     var runs = refs.filter(function (ref) { return ref && ref.type === 'run'; });
     if (runs.length) {

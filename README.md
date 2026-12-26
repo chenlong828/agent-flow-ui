@@ -1,75 +1,91 @@
-# AgentFlow · 研发智能体工作流编排服务 UE 原型
+# AgentFlow · 研发智能体工作流编排控制台
 
-高保真可交互前端 + 同源 BFF：无构建步骤，运行时依赖默认零、例外走准入清单（`docs/design/dependencies.md`）；Node 用于静态托管与 B1 API 透明转发。
+AgentFlow 是研发智能体工作流编排服务的 Web 控制台（高保真交互原型）。在一个界面里，可以定义和校验工作流，维护专家、Skill、工具与客户端节点，发起和观察运行，处理人工确认与运行队列，并通过预定义任务、触发器和客户端工作区把流程接入日常工作。
 
-## 运行
+界面连接真实的编排服务（默认 `http://127.0.0.1:3101`）。工作流执行、运行状态机、调度语义与数据持久化由后端负责；本仓库提供前端和同源 BFF。
+
+## 核心能力
+
+| 领域 | 可以做什么 |
+|---|---|
+| **流程研发** | 浏览、搜索、新建、复制和导入导出工作流；在画布中编排阶段、七类节点与顺序/回退边，绑定专家，执行保存前校验，查看只读 DSL。 |
+| **资产与注册** | 管理 Skill 包、草稿编辑与整包下载；组合专家、按工作流筛选专家、整体导入导出专家与 Skill；登记和治理客户端节点、绑定 client；注册、调试和查看工具引用。 |
+| **运行与运营** | 按工作流、执行节点、工作区和意图发起运行，可附图片初始资料；查看冻结轨迹、节点多轮记录、专家与提示词、任务文件和执行会话；批准或驳回确认点、超时继续、终止运行；在同一工作区下查看运行队列。 |
+| **客户端工作区** | 按客户端节点登记和解除目录，浏览目录、只读预览与下载文件、新建一级目录，并从工作区进入运行队列。 |
+| **定时自动化** | 维护可复用的预定义任务（工作流、Harness、工作区、意图模板）；配置一次性、每天、每周、每两周、每月触发器；把多个预定义任务绑定到触发器，独立启停或解绑，查看自动执行记录并立即执行。 |
+
+文件预览支持 Markdown、代码高亮与行号、Mermaid、常见图片、文本和二进制/截断提示，文本与图片可下载。列表和详情遵循服务端状态，运行控制入口在后端未提供时会显式禁用。
+
+**演示页面**：效能看板、旧工作区配置、个人 Key 管理仍使用浏览器内存数据，默认不显示在导航中；在地址后加 `?demo=1` 可进入演示模式。其余业务页不回落模拟数据。
+
+## 快速开始
+
+需要 Node.js 和可用的 AgentFlow 编排服务。本地开发通常在 `agent-flow-orchaster` 仓库启动后端（默认 `:3101`），再启动本项目：
 
 ```bash
-# 1) 先起 B1 后端（agent-flow-orchaster 的 dev 环境：./dev-env.sh start，orchaster :3101、UI :3001）
-# 2) 再起原型
+# 在本项目根目录
 node server.js
-# ➜ http://127.0.0.1:3000   （/ 重定向到工作流列表）
-# ➜ /api/v1/*、/healthz 同源转发到 API_BASE（默认 http://127.0.0.1:3101）
+# ➜ http://127.0.0.1:3000
 ```
 
-也可指定端口：`PORT=8080 node server.js`。静态服务与 BFF 只监听 `127.0.0.1`；静态只服务 `pages/` 与 `assets/`。
+启动不需要构建，也不需要先安装依赖。根路径跳转到工作流列表；`/api/v1/*` 与 `/healthz` 由同源 BFF 转发到 `API_BASE`（默认 `http://127.0.0.1:3101`）。常用配置：
 
-## B1 同源接入
-
-`CMP-bff`（`bff/`）只做透明转发，不做 DTO 映射、revision 缓存、重试或聚合：
-
-- 路径：`/api/v1/*`、`/healthz`
-- 配置：`API_BASE`（默认 `http://127.0.0.1:3101`）、`BFF_TIMEOUT_MS`（默认 10000）、`BFF_MAX_BODY`（默认 1 MiB）
-- 单独运行：`PORT=3001 node bff/standalone.js`
-- 当前状态：BFF 已就绪（`npm run test:bff` 20/20，含 SSE/raw 与文件图片 raw 流式）；Harness / Tool / Skill / Expert 四页及 Skill 专门页已直接消费 B1 DTO（读写 + `If-Match`）；工作流列表/编辑器经 `workflow/data` 消费 B3（`layout/viewport` 透传）；客户端节点详情、工作区注册与目录浏览页消费 B1 `API-41`、`API-63`–`API-70`；运行两页与运行队列页消费 B4；计划任务与触发器三页经 `schedule/data` 消费 B1 API-71–API-84（intent 原文、自动执行记录、立即执行）。运行文件与客户端工作区文件预览共用 `shared/file-preview`，支持代码语法高亮与行号、Markdown 代码块高亮、Mermaid 图（`REQ-0043`）与 PNG/JPEG/GIF/WebP/BMP/AVIF 图片（`REQ-0044`，经 `API-69`/`API-70` raw URL 直接加载）；文件头可下载当前完整文本/图片，非图片二进制与截断文本禁用（`REQ-0046`）。「工作区」已移入「运行与运营」，同组新增「运行队列」一级入口；两页缺省选第一个可用客户端节点（已绑定 client、已启用且在线），运行队列同时默认选该节点首个已登记工作区（`REQ-0048`）。旧的 4 个 MOCK 页面（效能看板、旧工作区两页、个人 Key 管理）仍默认关闭（导航隐藏 + 直达占位页），地址带 `?demo=1` 恢复（`REQ-0018`）；旧工作区 MOCK 导航入口已由 live 工作区替代（`REQ-0040`）。
-
-## 目录结构
-
-```
-├─ server.js              零依赖静态服务器 + /api/v1、/healthz 同源挂载
-├─ bff/                   CMP-bff：透明转发、超时/body 上限/502
-├─ tests/bff/             BFF 契约单测（node --test，含 SSE/raw 流式）
-├─ package.json           npm start / test / test:gate / test:bff / check:docs / check:deps / check:architecture / check:scenario-trace / docs:index
-├─ assets/
-│  ├─ css/main.css        设计系统：布局/组件/语义色/画布样式（全局唯一）
-│  └─ js/
-│     ├─ ui.js            DF.* 组件库：外壳导航、抽屉、弹窗（含 form/picker）、
-│     │                   空态/表格/搜索框/字段/kv/Tabs/统计卡、Toast、状态标签、图标
-│     ├─ mock-data.js     window.MOCK 全量模拟数据（效能看板/工作区/Key 三组页面的数据契约，默认关闭）
-│     ├─ api.js           B1 客户端：传输、If-Match、错误解析；不映射 DTO
-│     ├─ client-workspaces/  客户端工作区数据、路径校验、目录浏览视图
-│     ├─ schedule/        计划任务数据、周期/时间模型、任务表单与立即执行
-│     ├─ shared/          HTTP、Markdown、画布几何、文件预览（file-preview）等共享模块
-│     └─ pages/           每个页面的逻辑 JS（node --check 可校验）
-│                         └─ workspace-common.js  旧工作区列表/详情共用模块（window.WSC）
-├─ pages/                 页面 HTML（每页一个文件，私有样式内联 <style>）
-├─ tools/                 check-docs / gen-scenario-index / smoke-test / verify-m1-scenarios / verify-client-workspaces / verify-scheduled-tasks / verify-user-menu
-├─ docs/                  五态文档：需求 / 计划 / 现行设计 / 工序 / 历史（入口 docs/README.md）
-└─ reference/             原始参考资料 workflow_concept.pptx
-```
-
-## 页面清单
-
-| 页面 | 文件 | 组件规格 |
+| 变量 | 默认值 | 说明 |
 |---|---|---|
-| 工作流列表 | pages/workflow-list.html | docs/design/components/workflow-list/spec.md |
-| 工作流编辑器 | pages/workflow-editor.html | docs/design/components/workflow-editor/spec.md |
-| Skill 库 | pages/skills.html | docs/design/components/skills/spec.md |
-| 专家管理 | pages/experts.html | docs/design/components/experts/spec.md |
-| 客户端节点 / 详情 | pages/harnesses.html · pages/harness-detail.html | docs/design/components/harnesses/spec.md |
-| 工具与集成 | pages/tools.html | docs/design/components/tools/spec.md |
-| 运行实例 / 详情 | pages/instances.html · pages/instance-detail.html | docs/design/components/instances/spec.md |
-| 运行队列 | pages/run-queue.html | docs/design/components/instances/spec.md |
-| 计划任务 / 详情 | pages/scheduled-tasks.html · pages/scheduled-task-detail.html | docs/design/components/schedules/spec.md |
-| 触发器 | pages/triggers.html | docs/design/components/schedules/spec.md |
-| 效能看板 | pages/analytics.html | docs/design/components/analytics/spec.md |
-| 工作区 / 目录浏览 | pages/client-workspaces.html · pages/client-workspace-explorer.html | docs/design/components/client-workspaces/spec.md |
-| 旧工作区配置 / 详情（MOCK，隐藏） | pages/workspaces.html · pages/workspace-detail.html | docs/design/components/workspaces/spec.md |
-| 个人 Key 管理 | pages/keys.html | docs/design/components/keys/spec.md |
+| `PORT` | `3000` | 控制台端口 |
+| `API_BASE` | `http://127.0.0.1:3101` | 编排服务地址 |
+| `BFF_TIMEOUT_MS` | `10000` | BFF 请求超时 |
+| `BFF_MAX_BODY` | `26214400`（25 MiB） | BFF 默认请求体上限；专家/Skill 整包导入另放宽到 513 MiB |
 
-## 原型说明
+静态服务与 BFF 默认只监听 `127.0.0.1`。更完整的本地运行、浏览器安装和联调说明见 [开发环境](docs/design/dev-environment.md)。
 
-- B1 资产四页、Skill 专门页以及客户端节点详情与工作区两页的目标数据源是 `http://127.0.0.1:3101`，经 `CMP-bff` 同源访问；工作流两页的目标数据源是 B3 `http://127.0.0.1:3101` 的 `/api/v1/workflows*`，经 `workflow/data` 访问；以上 live-only 页面后端不可用即报错，不回落 MOCK。运行两页消费 B4。效能看板、旧工作区列表/详情、个人 Key 管理四个旧 MOCK 页仍来自 `assets/js/mock-data.js`（内存态，刷新即复位）；这四页默认关闭，直达显示占位页，`?demo=1` 恢复（开关只在本标签页有效，`?demo=0` 退出）。
-- 页面 JS 一律调用 `DF.*` 公共组件拼装 UI；组件地图、依赖方向与数据所有权见 `docs/design/architecture.md`，每个组件的契约见对应规格的 `## 0 模块卡`。
-- 门禁：`npm test`（语法 + oxlint 风格 + 五态文档 + 场景索引 + 依赖 + 架构 + 场景追溯 + BFF 单测 + Playwright 业务场景）；风格：`npm run check:style`（阈值与存量覆盖见 `.oxlintrc.json`）；`npm run test:gate` 为不含浏览器的快速门禁；BFF 单测：`npm run test:bff`；冒烟：`npm run test:smoke`（Playwright 20 页）；MOCK 页关闭与演示模式：`npm run test:mock-pages`（SCN-0020）；客户端节点/工作区场景：`npm run test:client-workspaces`（SCN-0028–0030）；计划任务/触发器：`npm run test:scheduled-tasks`（SCN-0032–0034）；业务场景：`npm run test:scenarios`（Playwright；场景/用例统计与分层见 `docs/design/scenarios/_index.md`，外部执行层为 SCN-0001 引擎、SCN-0012 BFF/真实 B1、SCN-0018/0019 工作流 fake B3）；运行节点观测：`npm run test:observability`（SCN-0021）；工作流：`npm run test:workflow`；真实 B1：`npm run test:b1-pages` / `npm run test:b1-writes`（需 BFF 与 B1 已启动；写验证会写删真实测试数据）；引擎：`npm run test:engine`（需 Playwright WebKit 与运行中的 `:3000`）。安装与命令见 `docs/design/dev-environment.md`。
-- 文档入口与阅读顺序见 `docs/README.md`；M1 的 10 个页面组件已完成追溯与场景验证（工作流旧场景已归档，由 `REQ-0016/0017` / `SCN-0018/0019` 取代）；B1 接入见 `REQ-0012` / `SCN-0012` / `CMP-bff`，Skill 专门页见 `REQ-0014` / `SCN-0014` / `SCN-0015`，工作流 live 见 `REQ-0016` / `REQ-0017`，运行节点文件/执行会话见 `REQ-0022` / `SCN-0021`，执行会话概览与筛选见 `REQ-0023`，执行中确认点见 `REQ-0026` / `SCN-0022`，资产删除后的运行快照见 `REQ-0027` / `SCN-0004`，客户端节点与工作区见 `REQ-0040` / `REQ-0041` / `SCN-0028`–`SCN-0030`，同工作区多运行排队见 `REQ-0042` / `SCN-0004`，工作区运行队列见 `REQ-0045` / `SCN-0031`，运行与运营下的工作区与运行队列入口见 `REQ-0048` / `SCN-0035`，文件预览代码高亮/行号/Mermaid 见 `REQ-0043` / `SCN-0021` / `SCN-0029`，图片预览见 `REQ-0044` / `SCN-0021` / `SCN-0029`，文件预览下载见 `REQ-0046` / `SCN-0021` / `SCN-0029`，计划任务与定时触发器见 `REQ-0047` / `SCN-0032`–`SCN-0034`；均已 `delivered`。
+## 架构速览
+
+```text
+浏览器（pages/ 静态页 + 原生 ESM 模块）
+                 │ 同源 /api/v1/*、/healthz
+                 ▼
+server.js ── CMP-bff ──▶ agent-flow-orchaster
+                        资产 / 工作流 / 运行 / 工作区 / 定时调度
+```
+
+- **前端**：原生 HTML、CSS 与 ES Modules，无框架、无构建步骤。`assets/js/ui.js` 提供统一外壳与交互组件，页面之间只通过 URL 传递上下文。
+- **同源 BFF**：`server.js` 挂载 `CMP-bff`，只做透明转发、超时和请求体限制，并流式转发会话事件与原始文件；不做 DTO 映射、缓存、重试或聚合。
+- **数据访问**：资产、工作流、运行、客户端工作区和定时配置各有自己的数据入口；写操作按接口约定携带 `If-Match`。状态、revision、`nextFireAt` 和运行结果均以服务端响应为准。
+- **依赖**：运行时第三方依赖默认零，经准入的 Milkdown、highlight.js、mermaid 自托管在 `assets/vendor/`，按需加载；不使用 CDN。
+
+完整的系统边界、组件地图、依赖方向与数据归属见 [系统架构](docs/design/architecture.md)。
+
+## 项目结构
+
+```text
+├─ pages/        22 个页面入口（含详情页、二级页与演示页）
+├─ assets/       CSS、页面逻辑、共享模块、按需加载的 vendor 资源
+├─ bff/          同源 API 网关
+├─ server.js     静态服务 + BFF 组合根
+├─ tests/        纯逻辑、契约与 BFF 测试
+├─ tools/        文档/架构门禁、浏览器场景和验收脚本
+└─ docs/         产品、架构、组件规格、场景与历史（入口：docs/README.md）
+```
+
+## 验证
+
+```bash
+npm install          # 仅安装 oxlint 等开发检查工具
+npm run test:gate    # 快速门禁：语法、风格、文档、架构、数据层与 BFF
+npm test             # 完整自动化检查：在上述基础上运行 Playwright 场景
+```
+
+浏览器验证使用 Playwright WebKit。测试默认使用可控的 fake 后端，不要求真实服务在线；联调真实后端时使用 `npm run test:b1-pages` / `npm run test:b1-writes`，其中写入验证会创建并删除测试数据，运行前需确认目标环境。自动化测试准备和分层策略见 [验证方法](docs/design/debugging-and-testing.md)。
+
+## 文档入口
+
+- [产品概览](docs/design/product.md)：产品定位、核心概念、能力地图和产品边界。
+- [系统架构](docs/design/architecture.md)：系统上下文、组件、依赖规则、数据归属与验证方式。
+- [文档导航](docs/README.md)：按角色和问题查找产品、设计、场景与历史文档。
+- [开发环境](docs/design/dev-environment.md)：本地运行、Playwright 与测试环境。
+- [验证方法](docs/design/debugging-and-testing.md)：分层测试、断言方法和验收脚本。
+
+## 产品边界
+
+本仓库是控制台，不包含真实的工作流执行引擎、Agent 运行时、存储、身份认证、权限体系或密钥管理服务，也不负责调度判定。静态服务和 BFF 面向本地开发，未做公网部署所需的鉴权与 TLS。详细边界见 [产品概览](docs/design/product.md) 和 [系统架构](docs/design/architecture.md)。

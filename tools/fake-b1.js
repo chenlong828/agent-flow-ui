@@ -1663,7 +1663,7 @@ const PIXEL_PNG = fs.readFileSync(new URL('../tests/fixtures/images/pixel.png', 
     var u = raw.split('?')[0].replace(/^\/+|\/+$/g, '');
     var parts = u.split('/').filter(Boolean);
     if (parts[0] === 'clients') return Promise.resolve(handleClientWorkspaces(method, parts, query, body));
-    if (parts[0] === 'triggers' || parts[0] === 'scheduled-tasks') return Promise.resolve(handleSchedule(method, parts, query, body, headers));
+    if (parts[0] === 'triggers' || parts[0] === 'predefined-tasks' || parts[0] === 'trigger-tasks') return Promise.resolve(handleSchedule(method, parts, query, body, headers));
     if (parts[0] === 'harnesses' && parts.length === 3 && parts[2] === 'client' && method === 'PATCH') {
       return harnessBinding(decodeURIComponent(parts[1]), body, headers);
     }

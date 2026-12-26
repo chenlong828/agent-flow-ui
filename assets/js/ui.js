@@ -231,7 +231,7 @@
       { id: 'instances', label: '运行实例', icon: 'play', href: 'instances.html' },
       { id: 'run-queue', label: '运行队列', icon: 'queue', href: 'run-queue.html' },
       { id: 'client-workspaces', label: '工作区', icon: 'folder', href: 'client-workspaces.html' },
-      { id: 'scheduled-tasks', label: '计划任务', icon: 'calendar', href: 'scheduled-tasks.html' },
+      { id: 'predefined-tasks', label: '预定义任务', icon: 'calendar', href: 'predefined-tasks.html' },
       { id: 'triggers', label: '触发器', icon: 'clock', href: 'triggers.html' },
       { id: 'analytics', label: '效能看板', icon: 'chart', href: 'analytics.html', mockOnly: true }
     ] },

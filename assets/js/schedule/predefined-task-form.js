@@ -1,8 +1,9 @@
 /**
- * 计划任务新建 / 编辑弹窗（列表页与详情页共用）
+ * 预定义任务新建 / 编辑弹窗（预定义任务列表与详情页共用）
  *
- * 编辑必须传入通过 GET /scheduled-tasks/{id} 取到的 ScheduledTaskView（含完整
- * intentTemplate 与 revision）。提交时只 PATCH 变化的字段；不发送 enabled。
+ * 编辑必须传入通过 GET /predefined-tasks/{id} 取到的 PredefinedTaskView
+ * （含完整 intentTemplate 与 revision）。提交时只 PATCH 变化的字段；
+ * 不发送 triggerId、enabled 或 autoConfirm。
  */
 
 import { DF } from '../ui.js';
@@ -14,6 +15,7 @@ import {
   MAX_INTENT_BYTES,
   previewIntent
 } from './model.js';
+import { browserTimeZone, timeZoneOptionsHtml } from './timezones.js';
 import { workspacePickerHtml, mountWorkspacePicker } from '../shared/workspace-picker.js';
 
 const { esc } = DF;
@@ -34,11 +36,9 @@ function selectHtml(id, items, selected, placeholder, labelFn) {
   return html + '</select>';
 }
 
-function disabledWarningHtml(triggerId, harnessId, triggers, harnesses) {
-  const messages = [];
-  const trigger = triggers.find(function (t) { return t.id === triggerId; });
+function harnessWarningHtml(harnessId, harnesses) {
   const harness = harnesses.find(function (h) { return h.id === harnessId; });
-  if (trigger && trigger.enabled === false) messages.push('所选触发器当前已停用：保存后不会自动触发（任务仍可立即执行）。');
+  const messages = [];
   if (harness && harness.enabled === false) messages.push('所选 Harness 当前已停用，触发时可能无法启动运行。');
   if (harness && !harness.clientId) messages.push('所选 Harness 尚未绑定执行节点，触发时可能无法启动运行。');
   return messages.map(function (m) { return '<div>' + esc(m) + '</div>'; }).join('');
@@ -46,24 +46,19 @@ function disabledWarningHtml(triggerId, harnessId, triggers, harnesses) {
 
 function taskFormHtml(ctx) {
   const initial = ctx.initial;
-  const triggers = ctx.triggers;
-  const workflows = ctx.workflows;
-  const harnesses = ctx.harnesses;
-  return '<div class="notice warn stf-error" id="stf-error" hidden></div>' +
+  return (ctx.editing
+      ? '<div class="notice warn" id="stf-impact-note">修改会影响所有仍绑定此任务的触发器之后处理的触发；' +
+        '不会改已建档或已启动的执行，也不会自动启停绑定。</div>'
+      : '') +
+    '<div class="notice warn stf-error" id="stf-error" hidden></div>' +
     DF.field('名称',
-      '<input class="inp" id="stf-name" maxlength="80" value="' + esc(initial.name) + '" placeholder="给计划任务起一个名字" autocomplete="off">',
+      '<input class="inp" id="stf-name" maxlength="80" value="' + esc(initial.name) + '" placeholder="给预定义任务起一个名字" autocomplete="off">',
       { required: true, hint: '1–80 字；名称大小写不敏感且全局唯一' }) +
-    DF.field('触发器',
-      selectHtml('stf-trigger', triggers, initial.triggerId, '请选择触发器', function (t) {
-        return t.name + (t.enabled === false ? '（已停用）' : '');
-      }) +
-        (triggers.length ? '' : '<div class="hint">还没有触发器：<a href="triggers.html">去「触发器」页创建</a></div>'),
-      { required: true, hint: '一个计划任务只绑定一个触发器；一个触发器可绑定多个计划任务。' }) +
     DF.field('工作流',
-      selectHtml('stf-workflow', workflows, initial.workflowId, '请选择工作流', function (w) { return w.name; }),
+      selectHtml('stf-workflow', ctx.workflows, initial.workflowId, '请选择工作流', function (w) { return w.name; }),
       { required: true, hint: '只保存工作流 ID；触发时使用当时的工作流。' }) +
     DF.field('Harness',
-      selectHtml('stf-harness', harnesses, initial.harnessId, '请选择 Harness', function (h) {
+      selectHtml('stf-harness', ctx.harnesses, initial.harnessId, '请选择 Harness', function (h) {
         return h.name + (h.clientId ? ' · ' + h.clientId : ' · 未绑定执行节点') + (h.enabled === false ? ' · 已停用' : '');
       }),
       { required: true, hint: '执行节点；未绑定执行节点或已停用时仍可保存，但到点可能无法启动运行。' }) +
@@ -72,23 +67,24 @@ function taskFormHtml(ctx) {
       { required: true, hint: '绝对路径；下拉可选当前 Harness 的已登记工作区或本机最近路径，也可手输。只校验路径形状，不检查目录存在性或 Harness 绑定一致性。' }) +
     DF.field('Intent 模板',
       '<div class="stf-macro-bar">' +
-        '<span class="stf-macro-title">插入宏</span>' +
-        [['{{date}}', '本地日期'], ['{{time}}', '本地时间'], ['{{datetime}}', '带偏移时间'], ['{{workspacePath}}', '工作区路径']].map(function (m) {
+        '<span class="stf-macro-title">可用宏</span>' +
+        [['{{date}}', '触发时区本地日期'], ['{{time}}', '触发时区本地时间'], ['{{datetime}}', '触发时区带偏移时间'], ['{{workspacePath}}', '工作区路径']].map(function (m) {
           return '<button type="button" class="stf-macro" data-macro="' + esc(m[0]) + '" title="' + esc(m[1]) + '">' + esc(m[0]) + '</button>';
         }).join('') +
       '</div>' +
       '<textarea class="inp mono stf-intent" id="stf-intent" rows="10" spellcheck="false" placeholder="输入意图模板，可用四个宏…">' + esc(ctx.template) + '</textarea>' +
       '<div class="stf-intent-meta"><span id="stf-bytes"></span><span class="sub">仅识别四个大小写敏感、无空格的宏；其他 {{...}} 原样保留。</span></div>' +
       '<details class="stf-preview" id="stf-preview-wrap"><summary>本地预览 <span class="sub">仅预览，最终以后端渲染为准</span></summary>' +
-        '<div class="sub" id="stf-preview-zone"></div><pre id="stf-preview"></pre></details>',
+        '<label class="stf-preview-zone"><span>预览时区</span> ' +
+          '<select class="inp" id="stf-preview-zone">' + timeZoneOptionsHtml(browserTimeZone()) + '</select></label>' +
+        '<div class="sub">任务本身不含时区；实际渲染使用触发器的时区与触发时刻。这里只用于本地示意。</div>' +
+        '<pre id="stf-preview"></pre></details>',
       { required: true, hint: '原文保存，不在前端渲染后回写；UTF-8 字节数 ≤262144。最终以后端渲染为准。' }) +
-    (ctx.editing ? '' : '<label class="sched-check"><input type="checkbox" id="stf-enabled"' + (initial.enabled ? ' checked' : '') + '> 创建后启用（默认启用）</label>') +
     '<div class="notice warn" id="stf-warn" hidden></div>';
 }
 
 function mountTaskFormBody(ctx, body, button) {
   ctx.okBtn = button;
-  const triggerSel = body.querySelector('#stf-trigger');
   const harnessSel = body.querySelector('#stf-harness');
   const pathInput = body.querySelector('#stf-ws-path');
   const intent = body.querySelector('#stf-intent');
@@ -105,12 +101,8 @@ function mountTaskFormBody(ctx, body, button) {
     prefix: 'stf-ws'
   });
 
-  function selectedTrigger() {
-    return ctx.triggers.find(function (t) { return t.id === triggerSel.value; });
-  }
-
   function updateWarn() {
-    const html = disabledWarningHtml(triggerSel.value, harnessSel.value, ctx.triggers, ctx.harnesses);
+    const html = harnessWarningHtml(harnessSel.value, ctx.harnesses);
     warn.innerHTML = html;
     warn.hidden = !html;
   }
@@ -122,24 +114,17 @@ function mountTaskFormBody(ctx, body, button) {
   }
 
   function updatePreview() {
-    const trigger = selectedTrigger();
-    if (!trigger) {
-      previewZone.textContent = '选择触发器后按其时区预览。';
-      preview.textContent = '';
-      return;
-    }
-    previewZone.textContent = '按触发器时区 ' + trigger.config.timezone + ' 预览（仅预览，最终以后端渲染为准）';
     preview.textContent = previewIntent(intent.value, {
-      timeZone: trigger.config.timezone,
+      timeZone: previewZone.value,
       at: new Date(),
       workspacePath: pathInput.value.trim()
     });
   }
 
-  triggerSel.addEventListener('change', function () { updateWarn(); updatePreview(); });
   harnessSel.addEventListener('change', updateWarn);
   intent.addEventListener('input', function () { updateCount(); if (body.querySelector('#stf-preview-wrap').open) updatePreview(); });
   pathInput.addEventListener('input', function () { if (body.querySelector('#stf-preview-wrap').open) updatePreview(); });
+  previewZone.addEventListener('change', function () { if (body.querySelector('#stf-preview-wrap').open) updatePreview(); });
   body.querySelector('#stf-preview-wrap').addEventListener('toggle', updatePreview);
 
   body.querySelectorAll('.stf-macro').forEach(function (btn) {
@@ -175,7 +160,6 @@ function showTaskFormError(body, message, selector) {
 function readTaskDraft(body) {
   return {
     name: body.querySelector('#stf-name').value.trim(),
-    triggerId: body.querySelector('#stf-trigger').value,
     workflowId: body.querySelector('#stf-workflow').value,
     harnessId: body.querySelector('#stf-harness').value,
     workspacePath: body.querySelector('#stf-ws-path').value.trim(),
@@ -186,7 +170,6 @@ function readTaskDraft(body) {
 function validateTaskDraft(draft) {
   if (!draft.name) return { message: '请填写名称', selector: '#stf-name' };
   if (draft.name.length > 80) return { message: '名称不能超过 80 个字', selector: '#stf-name' };
-  if (!draft.triggerId) return { message: '请选择触发器', selector: '#stf-trigger' };
   if (!draft.workflowId) return { message: '请选择工作流', selector: '#stf-workflow' };
   if (!draft.harnessId) return { message: '请选择 Harness', selector: '#stf-harness' };
   const pathProblem = workspacePathError(draft.workspacePath);
@@ -213,20 +196,18 @@ function submitTaskForm(ctx, body, close) {
       DF.toast('没有需要保存的更改', 'warn');
       return;
     }
-  } else {
-    payload = Object.assign({}, draft, { enabled: body.querySelector('#stf-enabled').checked });
   }
 
   ctx.busy = true;
   if (ctx.okBtn) ctx.okBtn.disabled = true;
   const request = ctx.editing
-    ? data.updateTask(ctx.task.id, ctx.task.revision, payload)
-    : data.createTask(payload);
+    ? data.updatePredefinedTask(ctx.task.id, ctx.task.revision, payload)
+    : data.createPredefinedTask(payload);
   request.then(function (result) {
     ctx.busy = false;
     if (ctx.okBtn) ctx.okBtn.disabled = false;
     close();
-    DF.toast(ctx.editing ? '计划任务已保存' : '计划任务已创建', 'ok');
+    DF.toast(ctx.editing ? '预定义任务已保存' : '预定义任务已创建', 'ok');
     if (ctx.opts.onSaved) ctx.opts.onSaved(result);
   }).catch(function (err) {
     ctx.busy = false;
@@ -239,39 +220,36 @@ function submitTaskForm(ctx, body, close) {
     }
     const field = err.code === 'name_conflict' ? { field: 'name' } : fieldError(err);
     const selectors = {
-      name: '#stf-name', triggerId: '#stf-trigger', workflowId: '#stf-workflow',
-      harnessId: '#stf-harness', workspacePath: '#stf-ws-path', intentTemplate: '#stf-intent'
+      name: '#stf-name', workflowId: '#stf-workflow', harnessId: '#stf-harness',
+      workspacePath: '#stf-ws-path', intentTemplate: '#stf-intent'
     };
     showTaskFormError(body, errorText(err), field ? selectors[field.field] : null);
   });
 }
 
 /**
- * @param {{task:object|null, triggers:Array, workflows:Array, harnesses:Array,
+ * @param {{task:object|null, workflows:Array, harnesses:Array,
  *          prefs:object, onSaved:function}} opts
  */
-export function openTaskForm(opts) {
+export function openPredefinedTaskForm(opts) {
   opts = opts || {};
   const task = opts.task || null;
   const editing = Boolean(task);
-  const triggers = opts.triggers || [];
   const workflows = opts.workflows || [];
   const harnesses = opts.harnesses || [];
   const initial = {
     name: editing ? task.name : '',
-    triggerId: editing ? task.triggerId : (triggers.length === 1 ? triggers[0].id : ''),
     workflowId: editing ? task.workflowId : '',
     harnessId: editing ? task.harnessId : '',
-    workspacePath: editing ? task.workspacePath : '',
-    enabled: editing ? task.enabled : true
+    workspacePath: editing ? task.workspacePath : ''
   };
   const ctx = {
-    opts: opts, task: task, editing: editing, triggers: triggers, workflows: workflows,
-    harnesses: harnesses, initial: initial, template: editing ? (task.intentTemplate || '') : '',
+    opts: opts, task: task, editing: editing, workflows: workflows, harnesses: harnesses,
+    initial: initial, template: editing ? (task.intentTemplate || '') : '',
     disposePicker: null, okBtn: null, busy: false
   };
   DF.modal.form({
-    title: editing ? '编辑计划任务' : '新建计划任务',
+    title: editing ? '编辑预定义任务' : '新建预定义任务',
     width: 760,
     body: taskFormHtml(ctx),
     okText: editing ? '保存' : '创建',

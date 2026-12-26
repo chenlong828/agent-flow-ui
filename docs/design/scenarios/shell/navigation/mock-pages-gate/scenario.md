@@ -38,6 +38,6 @@ updated: 2026-12-26
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
 | SCN-0020-T1 | 正 | 四个 MOCK 页直达显示占位页（`#mock-demo-open`），不渲染业务表格，零运行时错误 | `tools/verify-mock-pages.js#T1` |
-| SCN-0020-T2 | 正 | 默认导航 10 项（运行与运营下含 run-queue 运行队列与工作区，另含客户端节点 / 计划任务 / 触发器；不含旧 MOCK 工作区入口与另两项演示入口；基础配置不显示）；用户区菜单仍为「个人 Key 管理 / 退出登录」；live 页不出现占位 | `tools/verify-mock-pages.js#T2` |
+| SCN-0020-T2 | 正 | 默认导航 10 项（运行与运营下含 run-queue 运行队列与工作区，另含客户端节点 / 预定义任务 / 触发器；不含旧 MOCK 工作区入口与另两项演示入口；基础配置不显示）；用户区菜单仍为「个人 Key 管理 / 退出登录」；live 页不出现占位 | `tools/verify-mock-pages.js#T2` |
 | SCN-0020-T3 | 正 | 占位页「以演示模式打开」恢复同页真实内容；导航 12 项（含 live 工作区、运行队列与恢复的两项演示入口）；同标签页跨页保持；`?demo=0` 回到占位 | `tools/verify-mock-pages.js#T3` |
 | SCN-0020-T4 | 反 | 演示模式不写 localStorage；新标签页不继承，仍显示占位页 | `tools/verify-mock-pages.js#T4` |

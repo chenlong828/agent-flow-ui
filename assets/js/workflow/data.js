@@ -6,7 +6,7 @@
  */
 
 import { ApiError, request, requestText, requestBlob } from '../shared/http.js';
-import { scheduledTaskReferenceText } from '../shared/reference-text.js';
+import { scheduleReferenceText } from '../shared/reference-text.js';
 
 const BASE = '/api/v1/workflows';
 
@@ -175,7 +175,7 @@ export function errorText(err) {
   if (err.status === 404) return '工作流不存在或已删除';
   if (err.status === 409) {
     if (err.code === 'name_conflict') return '名称已存在，请换一个名称';
-    const scheduleText = scheduledTaskReferenceText(err);
+    const scheduleText = scheduleReferenceText(err);
     if (scheduleText) return scheduleText;
     const refs = err.details && Array.isArray(err.details.references) ? err.details.references : [];
     const runs = refs.filter(function (ref) { return ref && ref.type === 'run'; });

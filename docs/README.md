@@ -1,53 +1,49 @@
 # 文档导航
 
-本目录按「五态分离」组织：**位置即状态**——文档在哪一层，就处于什么生命周期；frontmatter（layer / module / status / updated）与路径互相校验。分层规则见 skill `doc-layout-spec`（不在文档树内）。
+`docs/` 按「五态分离」组织：**位置即状态**。需求回答「为什么做」，计划回答「接下来做什么」，设计回答「系统现在是什么」，工序记录「正在做什么」，历史只保留「怎么走到这里」。现行事实以 `design/` 为准，`history/` 只读且不作为设计依据。
 
-```
+## 第一次访问
+
+按下面的顺序读，通常不需要一次读完：
+
+1. [项目 README](../README.md) —— 项目是什么、能做什么、怎么启动。
+2. [产品概览](design/product.md) —— 定位、核心概念、能力地图与范围。
+3. [系统架构](design/architecture.md) —— 运行形态、组件地图、依赖规则和数据归属。
+4. 需要改某一部分时，再读对应的[组件规格](design/components/)或[场景文档](design/scenarios/)。
+5. 需要在本机运行或验证时，读[开发环境](design/dev-environment.md)与[验证方法](design/debugging-and-testing.md)。
+
+## 目录结构
+
+```text
 docs/
-├── README.md
-├── requirements/                  ← 需求：为什么做（一卡一文件）
-│   ├── REQ-0001-user-menu.md
-│   └── REQ-0002..0014-<slug>.md   ← M1 十页 + B1 接入 + Skill 契约 v2 + Skill 专门页
-├── plan/                          ← 调度：接下来做什么（三份固定文档）
-│   ├── roadmap.md
-│   ├── risks.md
-│   └── open-questions.md
-├── design/                        ← 现行真相：系统现在是什么
-│   ├── product.md / architecture.md
-│   ├── dependencies.md               ← 运行时依赖准入清单（DEP-xxxx + 机读 JSON）
-│   ├── dev-environment.md / debugging-and-testing.md / code-refactoring.md
-│   ├── components/<id>/spec.md    ← 组件规格（19 个）
-│   └── scenarios/<领域>/<价值流>/<场景>/scenario.md  ← 32 个，索引 _index.md 自动生成
-├── works/                         ← 执行：正在做什么（一级只有工序目录）
-└── history/                       ← 记忆：怎么走到这里（冻结只读）
-    ├── decisions/                 ← 决策与裁定
-    ├── works/                     ← 已归档工序
-    └── pitfalls.md                ← 坑档案
+├─ requirements/      需求卡：为什么做、范围与验收边界
+├─ plan/              路线图、风险与开放问题
+├─ design/            现行设计真相
+│  ├─ product.md                产品概览
+│  ├─ architecture.md           系统架构
+│  ├─ dependencies.md           第三方依赖准入
+│  ├─ dev-environment.md        本地开发环境
+│  ├─ debugging-and-testing.md  分层验证方法
+│  ├─ code-refactoring.md       编码边界与重构注意事项
+│  ├─ components/<id>/spec.md   组件规格与契约
+│  └─ scenarios/.../scenario.md 场景运行序与测试
+├─ works/             进行中的工序
+└─ history/           已冻结的决策、工序、旧场景与坑档案
 ```
 
-## 组件清单（`design/components/` 目录名即组件 ID）
+## 按问题查找
 
-`ui-shell` · `workflow-list` · `workflow-editor` · `workflow-data` · `skills` · `experts` · `harnesses` · `tools` · `instances` · `run-data` · `run-files` · `run-session` · `analytics` · `workspaces` · `client-workspaces` · `keys` · `schedules` · `schedule-data` · `bff`
+- **第一次了解产品**：读[产品概览](design/product.md)，再浏览根 README 的能力表。
+- **了解系统怎么组成**：读[系统架构](design/architecture.md)和[组件规格](design/components/)。
+- **确认某个场景怎么走通**：查自动生成的[场景索引](design/scenarios/_index.md)，再打开对应场景。
+- **准备开工或提交**：读[验证方法](design/debugging-and-testing.md)、[开发环境](design/dev-environment.md)；修改边界前先检查组件规格中的模块卡。
+- **了解为什么这样设计**：查[需求卡](requirements/)与[历史决策](history/decisions/)；归档材料不替代现行设计。
 
-每个组件目录内 `spec.md` 为入口规格；组件的公开能力以 `CMP-<id>` 引用，场景入口写成 `CMP-<id>/file#symbol`。
+## 维护约定
 
-## 阅读顺序（新接手者）
-
-1. `design/product.md` —— 项目是什么、范围、页面地图
-2. `design/components/ui-shell/spec.md` —— 全局外壳与设计约定
-3. `design/dev-environment.md` —— 本机怎么跑起来（环境事实、代理、WebKit 安装）
-4. `design/debugging-and-testing.md` —— 怎么验证（语法/结构/引擎/人工四层策略与断言模板）
-5. `design/code-refactoring.md` —— 改代码前必读（绑定作用域等防御性规则）
-6. `history/pitfalls.md` —— 踩过的坑与存续条件
-7. `design/components/<id>/spec.md` —— 按需查阅
-
-## 维护纪律（速记）
-
-- 新文档先问「属于哪一态」，按路径放置并写 frontmatter；layer 与目录矛盾、status 越出本层值域、module 与组件目录不符，发现即修；改完跑 `npm run check:docs`（零依赖，校验路径、值域、16 项模块卡字段、works brief/result 与 closed 归档、active 在 roadmap、verified 场景不再标 pending、`CMP-`/`SCN-`/`REQ-`/`DEP-` 引用、旧路径残留）；
-- 日常快速门禁 `npm run test:gate`；提交前 `npm test`（含 jsdom 56 条业务场景，需先装 jsdom）；
-- 组件规格必须在 `## 1` 前有 `## 0 模块卡`，16 个字段齐全（模板见 `.agents/skills/arch-design-spec/SKILL.md` 的「模块卡」）；frontmatter 的 `requirement` / `scenario` 必须分别解析到存在的 REQ/SCN；
-- 场景索引 `design/scenarios/_index.md` 是生成物，用 `npm run docs:index` 重生成，`npm run docs:index:check` 校验无 diff，不手改；
-- 一处一事：同一事实只有一个权威文档，其他地方引用不复制；
-- 需求进 `requirements/`，每张卡必须引 `SCN-xxxx`；工序 brief 必须引 `REQ-xxxx`，一个 REQ 同时只挂一个在飞工序；
-- 收口写 `result.md` 后才可归档到 `history/works/`；归档件不得作为设计依据；
-- 新坑必须带存续条件进 `history/pitfalls.md`；坑消失时回填实证日期。
+- 文件按状态放在对应目录，并保留 frontmatter 的 `layer`、`module`、`status`、`updated`；状态值域和路径规则由文档门禁校验。
+- 同一事实只写一份：产品概览讲能力，架构讲边界，组件规格写契约，场景写运行序与测试；其他地方引用而不复制。
+- 组件规格必须包含模块卡、数据所有权和独立验证入口；页面边界、数据入口或公共契约变化时同步更新规格和架构。
+- 场景索引 `design/scenarios/_index.md` 是生成物，运行 `npm run docs:index` 更新，不手改。
+- 需求、计划与工序按各自的生命周期流转；已完成的工序写 `result.md` 后归档到 `history/`，不继续作为现行依据。
+- 改动后运行 `npm run check:docs`、`npm run docs:index:check`；日常检查用 `npm run test:gate`，完整验证用 `npm test`。

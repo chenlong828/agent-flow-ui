@@ -1,8 +1,8 @@
 /**
- * 计划任务「立即执行」确认框（列表与详情共用）
+ * 触发器任务绑定「立即执行」确认框（绑定详情页）
  *
  * 手动执行创建一次普通运行：进入现有运行队列、人工节点按运行规则等待、
- * 不写 scheduled_execution。macroTime 仅用于日期时间宏，不延迟启动。
+ * 不写 trigger_execution。macroTime 仅用于日期时间宏，不延迟启动。
  */
 
 import { DF } from '../ui.js';
@@ -19,13 +19,13 @@ export function runNoticeHtml(runId) {
     '；<strong>本次手动执行不计入自动执行记录。</strong></div>';
 }
 
-export function openExecuteDialog(task, opts) {
+export function openExecuteDialog(opts) {
   opts = opts || {};
   let okBtn = null;
   let busy = false;
 
   DF.modal.form({
-    title: '立即执行「' + task.name + '」',
+    title: '立即执行「' + (opts.taskName || opts.bindingId || '触发器任务绑定') + '」',
     width: 560,
     body:
       '<div class="notice">这会创建一次新运行，进入现有运行队列；人工节点按运行现有规则等待确认。' +
@@ -65,7 +65,7 @@ export function openExecuteDialog(task, opts) {
       errorBox.hidden = true;
       busy = true;
       if (okBtn) okBtn.disabled = true;
-      data.executeTask(task.id, macroTime).then(function (result) {
+      data.executeTriggerTask(opts.bindingId, macroTime).then(function (result) {
         busy = false;
         if (okBtn) okBtn.disabled = false;
         close();

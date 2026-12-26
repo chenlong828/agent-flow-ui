@@ -44,7 +44,7 @@ const navLabels = (page) => page.locator('.sidebar .nav-item .lbl').allTextConte
   await page.goto(base + 'workflow-list.html', { waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
   let labels = await navLabels(page);
-  ok(labels.join('|') === '工作流|专家管理|Skill 库|客户端节点|工具与集成|运行实例|运行队列|工作区|计划任务|触发器',
+  ok(labels.join('|') === '工作流|专家管理|Skill 库|客户端节点|工具与集成|运行实例|运行队列|工作区|预定义任务|触发器',
     '默认导航 10 项：运行队列与工作区在运行与运营下，基础配置未显示（' + labels.join('|') + '）');
   const menu = await page.evaluate(() => {
     document.getElementById('df-user').click();

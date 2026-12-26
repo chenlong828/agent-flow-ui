@@ -1,16 +1,17 @@
 /**
- * 计划任务与定时触发器数据服务（L1）
+ * 预定义任务、触发器与触发器任务绑定数据服务（L1）
  *
- * 三页唯一的 API-71–API-84 读写入口：只做端点映射、查询编码、If-Match 与错误归一。
- * 不渲染、不弹 Toast、不推算 nextFireAt；状态机与触发由编排侧负责。
+ * 全部页面唯一的 API-71–API-87 读写入口：只做端点映射、查询编码、If-Match 与错误归一。
+ * 不渲染、不弹 Toast、不推算 nextFireAt；触发与运行由编排侧负责。
  */
 
 import { request } from '../shared/http.js';
-import { scheduledTaskReferenceText } from '../shared/reference-text.js';
+import { scheduleReferenceText } from '../shared/reference-text.js';
 
 const BASE = '/api/v1';
 const TRIGGERS = BASE + '/triggers';
-const TASKS = BASE + '/scheduled-tasks';
+const PREDEFINED = BASE + '/predefined-tasks';
+const TRIGGER_TASKS = BASE + '/trigger-tasks';
 
 export const EXECUTION_STATE = {
   pending: '待启动',
@@ -33,12 +34,8 @@ function queryString(params) {
   return text ? '?' + text : '';
 }
 
-function triggerPath(id) {
-  return TRIGGERS + '/' + encodeURIComponent(id);
-}
-
-function taskPath(id) {
-  return TASKS + '/' + encodeURIComponent(id);
+function idPath(base, id) {
+  return base + '/' + encodeURIComponent(id);
 }
 
 function listTriggers(params) {
@@ -46,7 +43,7 @@ function listTriggers(params) {
 }
 
 function getTrigger(id) {
-  return request({ method: 'GET', path: triggerPath(id) });
+  return request({ method: 'GET', path: idPath(TRIGGERS, id) });
 }
 
 function createTrigger(input) {
@@ -54,50 +51,100 @@ function createTrigger(input) {
 }
 
 function updateTrigger(id, revision, input) {
-  return request({ method: 'PATCH', path: triggerPath(id), body: input, ifMatch: revision });
+  return request({ method: 'PATCH', path: idPath(TRIGGERS, id), body: input, ifMatch: revision });
 }
 
 function setTriggerEnabled(id, revision, enabled) {
-  return request({ method: 'PATCH', path: triggerPath(id) + '/enabled', body: { enabled: enabled === true }, ifMatch: revision });
+  return request({ method: 'PATCH', path: idPath(TRIGGERS, id) + '/enabled', body: { enabled: enabled === true }, ifMatch: revision });
 }
 
 function deleteTrigger(id, revision) {
-  return request({ method: 'DELETE', path: triggerPath(id), ifMatch: revision });
+  return request({ method: 'DELETE', path: idPath(TRIGGERS, id), ifMatch: revision });
 }
 
-function listTasks(params) {
-  return request({ method: 'GET', path: TASKS + queryString(params) });
+function listPredefinedTasks(params) {
+  return request({ method: 'GET', path: PREDEFINED + queryString(params) });
 }
 
-function getTask(id) {
-  return request({ method: 'GET', path: taskPath(id) });
+/**
+ * 列表页/绑定选择器要按 ID 联查名称，后端没有按 ID 批量取接口；
+ * 预定义任务列表可能分页，逐个 offset 拉全量（每页 200，最多 20 页）。
+ */
+async function listAllPredefinedTasks(params) {
+  const out = [];
+  const base = params || {};
+  let offset = 0;
+  for (let i = 0; i < 20; i++) {
+    const page = await listPredefinedTasks(Object.assign({}, base, { limit: 200, offset: offset }));
+    const items = Array.isArray(page.items) ? page.items : [];
+    out.push.apply(out, items);
+    const total = Number(page.total) || 0;
+    offset += items.length;
+    if (!items.length || offset >= total) break;
+  }
+  return out;
 }
 
-function createTask(input) {
-  return request({ method: 'POST', path: TASKS, body: input });
+async function listAllTriggerTasks(triggerId) {
+  const out = [];
+  let offset = 0;
+  for (let i = 0; i < 20; i++) {
+    const page = await listTriggerTasks(triggerId, { limit: 200, offset: offset });
+    const items = Array.isArray(page.items) ? page.items : [];
+    out.push.apply(out, items);
+    const total = Number(page.total) || 0;
+    offset += items.length;
+    if (!items.length || offset >= total) break;
+  }
+  return out;
 }
 
-function updateTask(id, revision, input) {
-  return request({ method: 'PATCH', path: taskPath(id), body: input, ifMatch: revision });
+function getPredefinedTask(id) {
+  return request({ method: 'GET', path: idPath(PREDEFINED, id) });
 }
 
-function setTaskEnabled(id, revision, enabled) {
-  return request({ method: 'PATCH', path: taskPath(id) + '/enabled', body: { enabled: enabled === true }, ifMatch: revision });
+function createPredefinedTask(input) {
+  return request({ method: 'POST', path: PREDEFINED, body: input });
 }
 
-function deleteTask(id, revision) {
-  return request({ method: 'DELETE', path: taskPath(id), ifMatch: revision });
+function updatePredefinedTask(id, revision, input) {
+  return request({ method: 'PATCH', path: idPath(PREDEFINED, id), body: input, ifMatch: revision });
 }
 
-/** macroTime 省略时不能发空对象：后端接受空请求体，语义是使用服务端当前时间。 */
-function executeTask(id, macroTime) {
-  const opts = { method: 'POST', path: taskPath(id) + '/execute' };
+function deletePredefinedTask(id, revision) {
+  return request({ method: 'DELETE', path: idPath(PREDEFINED, id), ifMatch: revision });
+}
+
+function listTriggerTasks(triggerId, params) {
+  return request({ method: 'GET', path: idPath(TRIGGERS, triggerId) + '/tasks' + queryString(params) });
+}
+
+function createTriggerTask(triggerId, input) {
+  return request({ method: 'POST', path: idPath(TRIGGERS, triggerId) + '/tasks', body: input });
+}
+
+function setTriggerTaskEnabled(id, revision, enabled) {
+  return request({
+    method: 'PATCH',
+    path: idPath(TRIGGER_TASKS, id) + '/enabled',
+    body: { enabled: enabled === true },
+    ifMatch: revision
+  });
+}
+
+function deleteTriggerTask(id, revision) {
+  return request({ method: 'DELETE', path: idPath(TRIGGER_TASKS, id), ifMatch: revision });
+}
+
+/** macroTime 省略时不能发空对象：绑定 execute 接受空请求体，语义是使用服务端当前时间。 */
+function executeTriggerTask(id, macroTime) {
+  const opts = { method: 'POST', path: idPath(TRIGGER_TASKS, id) + '/execute' };
   if (macroTime !== undefined && macroTime !== null && macroTime !== '') opts.body = { macroTime: macroTime };
   return request(opts);
 }
 
-function listExecutions(taskId, params) {
-  return request({ method: 'GET', path: taskPath(taskId) + '/executions' + queryString(params) });
+function listTriggerExecutions(id, params) {
+  return request({ method: 'GET', path: idPath(TRIGGER_TASKS, id) + '/executions' + queryString(params) });
 }
 
 /** 从校验错误中取第一条字段错误；页面用它标字段并保留输入。 */
@@ -129,7 +176,7 @@ function conflictErrorText(err) {
     if (err.details && err.details.reason === 'no_future_occurrence') return '该一次性触发时间已过，不能重新启用';
     return err.message || '当前状态不允许该操作';
   }
-  if (err.code === 'referenced') return scheduledTaskReferenceText(err) || err.message || '仍被引用，不能删除';
+  if (err.code === 'referenced') return scheduleReferenceText(err) || err.message || '仍被引用，不能删除';
   return err.message || '操作冲突，请刷新后重试';
 }
 
@@ -155,13 +202,18 @@ export function createScheduleData() {
     updateTrigger: updateTrigger,
     setTriggerEnabled: setTriggerEnabled,
     deleteTrigger: deleteTrigger,
-    listTasks: listTasks,
-    getTask: getTask,
-    createTask: createTask,
-    updateTask: updateTask,
-    setTaskEnabled: setTaskEnabled,
-    deleteTask: deleteTask,
-    executeTask: executeTask,
-    listExecutions: listExecutions
+    listPredefinedTasks: listPredefinedTasks,
+    listAllPredefinedTasks: listAllPredefinedTasks,
+    getPredefinedTask: getPredefinedTask,
+    createPredefinedTask: createPredefinedTask,
+    updatePredefinedTask: updatePredefinedTask,
+    deletePredefinedTask: deletePredefinedTask,
+    listTriggerTasks: listTriggerTasks,
+    listAllTriggerTasks: listAllTriggerTasks,
+    createTriggerTask: createTriggerTask,
+    setTriggerTaskEnabled: setTriggerTaskEnabled,
+    deleteTriggerTask: deleteTriggerTask,
+    executeTriggerTask: executeTriggerTask,
+    listTriggerExecutions: listTriggerExecutions
   };
 }

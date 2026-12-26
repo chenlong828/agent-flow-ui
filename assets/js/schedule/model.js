@@ -1,5 +1,5 @@
 /**
- * 计划任务领域展示与表单校验（纯函数）
+ * 预定义任务 / 触发器绑定的展示与表单校验（纯函数）
  *
  * 无 DOM、无网络、无日期库。所有时间展示都显式传触发器的 IANA 时区；
  * 不计算 nextFireAt（那是后端的事），只格式化后端给的值。
@@ -150,14 +150,12 @@ export function triggerNextFireText(trigger) {
   return formatZonedWithZone(trigger.nextFireAt, tz);
 }
 
-/** 计划任务列表的「下一次自动触发」显示；任务与触发器都启用才有时间。 */
-export function taskNextFireText(task, trigger) {
+/** 触发器任务绑定的「下一次自动触发」显示；绑定或触发器停用要显示原因。 */
+export function bindingNextFireText(binding, trigger) {
   if (!trigger) return '触发器不可用';
-  const taskOn = !task || task.enabled !== false;
-  const triggerOn = trigger.enabled === true;
-  if (!taskOn && !triggerOn) return '任务与触发器均已停用';
-  if (!taskOn) return '任务已停用';
-  if (!triggerOn) return '触发器已停用';
+  if (!binding) return '—';
+  if (binding.enabled !== true) return '绑定已停用';
+  if (trigger.enabled !== true) return '触发器已停用';
   if (!trigger.nextFireAt) return '无下一次触发';
   const tz = trigger.config && trigger.config.timezone;
   return formatZonedWithZone(trigger.nextFireAt, tz);

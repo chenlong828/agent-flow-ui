@@ -2092,9 +2092,9 @@ async function scn0035T1(browser) {
     const ops = groups.find(function (g) { return g.title.trim() === '运行与运营'; });
     assert.ok(ops, '应有运行与运营分组');
     assert.deepEqual(ops.items.map(function (it) { return it.label.trim(); }),
-      ['运行实例', '运行队列', '工作区', '计划任务', '触发器']);
+      ['运行实例', '运行队列', '工作区', '预定义任务', '触发器']);
     assert.deepEqual(ops.items.map(function (it) { return it.href; }),
-      ['instances.html', 'run-queue.html', 'client-workspaces.html', 'scheduled-tasks.html', 'triggers.html']);
+      ['instances.html', 'run-queue.html', 'client-workspaces.html', 'predefined-tasks.html', 'triggers.html']);
     assert.equal(groups.some(function (g) { return g.title.trim() === '基础配置'; }), false, '基础配置仅剩演示 Key，默认不显示');
 
     await page.goto(BASE + '/pages/client-workspaces.html?clientId=' + encodeURIComponent(NAV_CLIENT));

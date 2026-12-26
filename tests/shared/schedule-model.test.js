@@ -6,7 +6,7 @@ import {
   formatZoned,
   formatZonedWithZone,
   triggerNextFireText,
-  taskNextFireText,
+  bindingNextFireText,
   workspacePathError,
   intentByteLength,
   intentTemplateError,
@@ -50,14 +50,14 @@ test('时区格式化显式按 IANA 时区，不依赖浏览器本地时区', ()
   assert.equal(formatZoned('not-a-date', 'Asia/Shanghai'), 'not-a-date');
 });
 
-test('计划任务下一次自动触发：只有任务与触发器都启用且有 nextFireAt 才显示时间', () => {
+test('绑定下一次自动触发：绑定与触发器都启用且有 nextFireAt 才显示时间', () => {
   const trigger = { enabled: true, nextFireAt: '2026-12-27T01:00:00.000Z', config: { timezone: 'Asia/Shanghai' } };
-  assert.equal(taskNextFireText({ enabled: true }, trigger), '2026-12-27 09:00（Asia/Shanghai）');
-  assert.equal(taskNextFireText({ enabled: false }, trigger), '任务已停用');
-  assert.equal(taskNextFireText({ enabled: true }, { enabled: false, nextFireAt: null, config: { timezone: 'Asia/Shanghai' } }), '触发器已停用');
-  assert.equal(taskNextFireText({ enabled: false }, { enabled: false, nextFireAt: null, config: { timezone: 'Asia/Shanghai' } }), '任务与触发器均已停用');
-  assert.equal(taskNextFireText({ enabled: true }, { enabled: true, nextFireAt: null, config: { timezone: 'Asia/Shanghai' } }), '无下一次触发');
-  assert.equal(taskNextFireText({ enabled: true }, null), '触发器不可用');
+  assert.equal(bindingNextFireText({ enabled: true }, trigger), '2026-12-27 09:00（Asia/Shanghai）');
+  assert.equal(bindingNextFireText({ enabled: false }, trigger), '绑定已停用');
+  assert.equal(bindingNextFireText({ enabled: true }, { enabled: false, nextFireAt: null, config: { timezone: 'Asia/Shanghai' } }), '触发器已停用');
+  assert.equal(bindingNextFireText({ enabled: false }, { enabled: false, nextFireAt: null, config: { timezone: 'Asia/Shanghai' } }), '绑定已停用');
+  assert.equal(bindingNextFireText({ enabled: true }, { enabled: true, nextFireAt: null, config: { timezone: 'Asia/Shanghai' } }), '无下一次触发');
+  assert.equal(bindingNextFireText({ enabled: true }, null), '触发器不可用');
 });
 
 test('触发器下一次触发：停用显示「已停用 · 无下一次触发」，启用显示服务端时间', () => {

@@ -408,7 +408,7 @@ svg.cv-edges > path { fill:none; stroke-width:1.8; }
 .ws-reg-retry { margin-left:6px; border:none; background:none; color:var(--c-primary); cursor:pointer; font-size:12px; padding:0 2px; }
 .ws-reg-retry:hover { text-decoration:underline; }
 
-/* ===== 计划任务 / 定时触发器（CMP-schedules） ===== */
+/* ===== 预定义任务 / 触发器 / 绑定（CMP-schedules） ===== */
 .sched-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
 .sched-field{display:flex;align-items:center;gap:6px;min-width:0;}
 .sched-field .inp{min-width:160px;max-width:240px;}
@@ -441,7 +441,7 @@ a.sched-name:hover{color:var(--c-primary);}
 .tf-note{margin-top:2px;}
 .tf-invalid{border-color:#dc2626 !important;}
 
-/* 计划任务表单 */
+/* 预定义任务表单 */
 .stf-error{margin-bottom:12px;}
 .stf-macro-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;}
 .stf-macro-title{font-size:11px;color:var(--t-3);margin-right:2px;}
@@ -455,7 +455,7 @@ a.sched-name:hover{color:var(--c-primary);}
 .stf-preview pre{margin:6px 0 0;padding:8px 10px;border:1px solid var(--c-line);border-radius:6px;background:var(--c-bg);font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto;}
 .stf-invalid{border-color:#dc2626 !important;}
 
-/* 计划任务详情 */
+/* 预定义任务 / 绑定详情 */
 .st-card{padding:16px;margin-bottom:12px;}
 .st-card .st-section-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
 .st-card .st-section-head h3{margin:0;font-size:14px;}
@@ -486,3 +486,22 @@ a.sched-name:hover{color:var(--c-primary);}
 .ex-unknown{margin-top:4px;font-size:12px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:5px;padding:5px 8px;}
 .ex-started-note{margin-top:4px;}
 .st-waiting{margin-bottom:8px;}
+
+/* 触发器详情：已绑定任务 */
+.bind-list{display:flex;flex-direction:column;gap:8px;}
+.bind-item{border:1px solid var(--c-line);border-radius:6px;padding:8px 10px;background:#fff;}
+.bind-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.bind-head .sched-name{font-size:13px;}
+.bind-head .sub{font-size:11px;color:var(--t-3);}
+.bind-head .sched-acts{margin-left:auto;}
+.bind-candidates{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto;margin:6px 0 4px;padding:4px;border:1px solid var(--c-line);border-radius:6px;}
+.bind-candidate{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:5px;cursor:pointer;}
+.bind-candidate:hover{background:var(--c-bg);}
+.bind-candidate.is-bound{cursor:default;color:var(--t-3);background:var(--c-bg);}
+.bind-candidate input{margin:0;}
+.bind-candidate-name{font-size:13px;font-weight:600;color:var(--t-1);}
+.bind-candidate.is-bound .bind-candidate-name{font-weight:500;color:var(--t-3);}
+.bind-candidate .sub{font-size:11px;color:var(--t-3);margin-left:auto;}
+.stf-preview-zone{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--t-2);margin:4px 0;}
+.stf-preview-zone .inp{min-width:170px;max-width:240px;}
+.st-preview .stf-preview-zone{margin:6px 0 2px;}

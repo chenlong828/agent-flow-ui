@@ -2,126 +2,103 @@
 layer: design
 module: global
 status: current
-updated: 2026-10-30
+updated: 2026-12-26
 ---
 
-# 调试方案（分层测试策略与断言模板）
+# 验证方法
 
-本文档是本项目调试与验证的现行做法。核心原则：**不同类型的缺陷必须用对应层次的工具去抓，低层次工具抓不到的问题不要反复重试**（例如在 Node 里模拟 DOM 反复查"弹层为什么被遮住"）。
+不同层次的检查能发现不同的问题。策略是：**用静态检查挡语法和结构，用纯逻辑测试覆盖规则，用真实浏览器验证界面与网络行为，用真实后端做联调，最后以真机确认引擎差异。**
 
-## 1. 四层测试策略（由轻到重）
+浏览器自动化统一使用 Playwright WebKit，不模拟 DOM，也不使用 jsdom。环境准备见[开发环境](dev-environment.md)。
 
-| 层次 | 工具 | 能抓到 | 抓不到 |
+## 1. 分层策略
+
+| 层次 | 工具 | 擅长发现 | 不擅长发现 |
 |---|---|---|---|
-| 语法层 | `node --check`、JavaScriptCore 命令行解释器（路径见环境文档第 5 节） | 语法错误、引擎不兼容的新语法 | 一切行为问题 |
-| 逻辑层 | `node --test`（零依赖） | 纯函数、错误映射、DSL 往返、状态机；不碰 DOM（工作流：`tests/workflow`） | 布局、层叠、真实网络 |
-| 引擎层 | Playwright WebKit（真实 WebKit 无头浏览器） | 渲染结果、元素尺寸与位置、遮挡关系、持久化、控制台错误、网络请求（工作流：`tools/verify-workflow-*.js`） | 真实 Safari 独有行为（如 CSS zoom 的完整实现） |
-| 人工层 | 用户 Safari 手工验收 | 全部真实行为 | 需要用户配合反馈 |
+| 静态与结构 | `node --check`、`npm run check:docs`、`check:deps`、`check:architecture`、`check:scenario-trace` | 语法错误、文档/依赖/架构边界漂移、场景追溯缺失 | 运行行为 |
+| 逻辑 | `node --test`（`tests/`） | 纯函数、模型、错误映射、DSL 往返、数据层契约、状态词表 | 布局、层叠、真实请求 |
+| 浏览器行为 | Playwright WebKit + fake API | 页面初始化、交互、渲染尺寸、遮挡、网络请求、下载、SSE、持久化 | 真实后端数据差异、真实 Safari 的全部行为 |
+| 联调与人工 | 运行中的 AgentFlow 服务、Safari 真机 | 真实接口字段、权限/版本条件、浏览器差异 | 需要可重复和自动化 |
 
-执行顺序：改完代码先跑语法层（秒级）→ 纯逻辑跑 `node --test` → 涉及 DOM/网络的行为跑 Playwright 引擎层 → 交付用户前对全部页面跑一遍引擎层回归循环。项目已无 jsdom 入口。
+推荐的执行顺序：
 
-## 2. 引擎层回归循环（全站冒烟模板）
+1. 改完代码先跑 `node --check` 或 `npm run check:syntax`。
+2. 纯函数和数据层变化跑对应 `node --test`。
+3. 涉及 DOM、网络或布局时跑相关 Playwright 场景。
+4. 提交前至少跑 `npm run test:gate`；条件允许时跑 `npm test`。
+5. 改动真实接口调用时再跑 `npm run test:b1-pages` / `npm run test:b1-writes`；写入验证会操作真实数据。
 
-对所有页面循环加载，收集每个页面的 JavaScript 运行时错误（`pageerror` 事件），同时断言公共结构（顶部栏、字体选择器、侧栏宽度）。这个模式在本项目反复使用，直接复用：
+命令速查：
 
-```javascript
-import { loadPlaywright } from '../../tools/playwright.js';
-const { webkit } = loadPlaywright();
-const pages = ['workflow-list', 'workflow-editor', 'skills', 'skill-detail', 'experts', 'harnesses',
-               'tools', 'instances', 'instance-detail', 'analytics',
-               'workspaces', 'workspace-detail', 'keys'];
-(async () => {
-  const browser = await webkit.launch({ headless: true });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  let errs = [];
-  page.on('pageerror', e => errs.push(e.message));   // 页面未捕获异常
-  for (const p of pages) {
-    errs = [];
-    await page.goto('http://localhost:3000/pages/' + p + '.html', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(350);                   // 等待渲染与初始化脚本
-    console.log(p.padEnd(18), '错误:', errs.length ? errs.join('; ') : '无');
-  }
-  await browser.close();
-})();
+```bash
+npm run test:gate        # 零浏览器快速门禁
+npm test                 # 门禁 + Playwright 场景
+npm run test:smoke       # 全部页面结构与初始化错误
+npm run test:scenarios   # 业务场景
+npm run test:workflow    # 工作流逻辑 + 列表/编辑器
+npm run test:observability
+npm run test:client-workspaces
+npm run test:scheduled-tasks
+npm run test:mock-pages
 ```
 
-带查询参数的页面（`workflow-editor.html?id=<uuid>`、`instance-detail.html?id=INS-2041`、`workspace-detail.html?id=...`）按需追加参数。需要验证「字体大小设置跨页持久」时，先在第一页执行 `page.selectOption('#df-font', 'xl')` 再开始循环——同一个浏览器上下文内 localStorage 会延续。
+## 2. 全站冒烟
 
-## 3. 层叠与遮挡断言（elementFromPoint 命中测试）
+`npm run test:smoke` 会枚举 `pages/` 下的全部 HTML，在真实 WebKit 中加载并等待渲染完成，收集 `pageerror` 和 `console.error`，并确认页面区域已渲染出内容。演示页自动带 `?demo=1`。这是改完页面后最省时的全站回归入口，不需要手写页面清单。
 
-只看 DOM 源码或在 Node 里模拟 DOM，永远查不出「弹层画在暗色遮罩下面」这类问题（不做真实布局与层叠计算），必须用真实引擎做命中测试断言：在目标位置问浏览器"这个点上最顶层的元素是谁"。
+某个页面加载失败时，先从它自身的初始化报错查起；页面查询参数（如 `workflow-editor.html?id=`、`instance-detail.html?id=`）不存在时，应以入口显示的明确错误和重试/返回行为作为验收对象，而不是只看外壳是否出现。
+
+## 3. 层叠与遮挡断言
+
+DOM 存在不等于用户看得到。检查弹层是否位于遮罩之上，使用真实命中测试：
 
 ```javascript
-// 断言：弹窗整体在遮罩之上（取弹窗左上角内侧一点，命中的应是弹窗自身或其子元素）
 const hit = await page.evaluate(() => {
-  const m = document.querySelector('.modal');
-  const r = m.getBoundingClientRect();
-  const el = document.elementFromPoint(r.left + 30, r.top + 40);
-  return el && el.closest('.modal') ? 'modal-on-top(OK)' : 'COVERED';
+  const el = document.querySelector('.modal');
+  const r = el.getBoundingClientRect();
+  const top = document.elementFromPoint(r.left + 30, r.top + 40);
+  return Boolean(top && top.closest('.modal'));
 });
 ```
 
-同样的模式适用于抽屉（`.drawer`）、确认框、右键菜单。配套的静态层级约定见 `assets/css/main.css` 顶部的层级注释（顶部栏 100、遮罩 200、抽屉 201、弹窗 220、菜单 250、提示 300）。
+同样的方法适用于确认框、菜单和抽屉。层级骨架在 `assets/css/main.css` 顶部注释中定义；不要仅凭 CSS 数值判断遮挡关系。
 
-## 4. 拖拽与坐标验证（合成事件的坐标系规则）
+## 4. 坐标、缩放与拖拽
 
-**规则一：Playwright 的鼠标 API（`page.mouse`）在页面存在 CSS zoom / transform 缩放时，派发坐标与页面内部命中测试可能不一致**（实测中事件目标全部落到 `<html>` 上，拖拽完全失效）。此时改用**页面内程序化派发**——用 `new MouseEvent()` 构造事件、`dispatchEvent` 派发，事件坐标从 `getBoundingClientRect()`（返回的是视觉坐标）取，与真实用户事件的坐标系一致：
+缩放会同时影响视觉坐标、弹层尺寸和画布几何。验证时遵循以下规则：
 
-```javascript
-// 在页面上下文里完成一次完整的拖拽（mousedown → mousemove × N → mouseup）
-const res = await page.evaluate(() => {
-  const node = document.querySelector('.cv-node[data-node="n5"]');
-  node.scrollIntoView({ block: 'center', inline: 'center' });   // 先滚入视口
-  const r = node.getBoundingClientRect();
-  const sx = r.left + 60, sy = r.top + 14;                      // 视觉坐标
-  node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: sx, clientY: sy }));
-  for (let i = 1; i <= 5; i++) {
-    document.dispatchEvent(new MouseEvent('mousemove',
-      { bubbles: true, clientX: sx + 150 * i / 5, clientY: sy + 60 * i / 5 }));
-  }
-  document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: sx + 150, clientY: sy + 60 }));
-  const r2 = document.querySelector('.cv-node[data-node="n5"]').getBoundingClientRect();
-  return { dx: Math.round(r2.left - r.left), dy: Math.round(r2.top - r.top) };
-});
-// 断言：视觉位移与鼠标位移一致（内部数学已按缩放系数归一时）
-```
+- **优先使用真实视觉坐标**：`getBoundingClientRect()` 返回的是页面渲染后的坐标；画布内部坐标还需要按当前缩放系数和滚动量换算。
+- **先滚入视口再取坐标**：画布中的节点可能在视口外。先 `scrollIntoView()`，再取矩形和派发事件，否则操作会命中空白区域。
+- **缩放场景下用页面内事件**：当 `page.mouse` 的坐标与页面内部命中测试不一致时，用 `page.evaluate` 构造 `MouseEvent` 并派发。事件坐标取视觉坐标，`mousedown` → `mousemove` → `mouseup` 要成对完成。
+- **依赖点击坐标的菜单不要用 `el.click()`**：程序化点击的 `clientX`/`clientY` 可能为 0，菜单会按错误位置定位；用带真实坐标的 `MouseEvent`，或 Playwright 的真实点击。
+- **确认锚点语义**：`DF.menu` 的默认位置是左缘坐标，顶部用户区下拉使用 `alignRight` 的右缘语义，两者不能混用。
+- **先排除测试脚本问题**：进度看似没动时，先确认事件派到了正确元素、坐标在视口内、没有被遮挡；再判断页面是否有缺陷。
 
-**规则二：先 `scrollIntoView` 再取坐标**。画布内容超出视口时，直接用元素坐标会命中视口外的空白区域，位移恒为 0——遇到「拖了但纹丝不动」先怀疑这一点。
+## 5. 引擎行为探针
 
-**规则三：测试脚本自己的问题优先排除**。本会话多次出现"修复了半天，其实是测试脚本变量写错/坐标点落在把手边界外/断言对象选错"的情况。位移为 0 时按顺序检查：事件有没有派发到正确元素（在页面里挂捕获阶段监听器记录 `event.target`）→ 坐标是否在视口内 → 是否被别的层挡住。
+遇到引擎特性疑问（例如 `zoom`、`transform` 的实际生效范围），不要只读规范或只看 `getComputedStyle()`；写一个最小 HTML 探针，用 `getBoundingClientRect()` 测真实布局结果。
 
-**规则四：验证 `clientX` 起源的弹层必须派发带坐标的合成事件**。程序化 `el.click()` 派发的点击**没有坐标**（`clientX = clientY = 0`），以 `e.clientX` 为弹层定位起源的组件会把弹层画到屏幕最左——2026-10-13 真实踩到：验证旧「更多」菜单时 `b.click()` 后断言"菜单不在按钮附近"，其实是测试事件缺坐标，页面代码无缺陷。写法：
+探针应同时覆盖：
 
-```javascript
-const br = b.getBoundingClientRect();
-b.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: br.left + br.width / 2, clientY: br.top + br.height / 2 }));
-```
+1. 声明式样式与 CSSOM 动态赋值；
+2. 流内元素与 `position: fixed` 元素；
+3. 真实渲染尺寸、视口包含块和滚动行为。
 
-**规则五：断言弹层位置前先确认 x 语义**。锚定下拉传的是**右缘**坐标、右键菜单传的是**左缘**坐标（`DF.menu` 两分支，见《代码重构要点》§4）——用左缘防溢出公式钳制右缘坐标会把菜单整体推偏（2026-10-13 真实踩到：默认字号右偏 8px、最大字号右偏 25px，且命中测试仍通过，位置断言抓得住、命中测试抓不住）。
+结论要标注所用的引擎与构建号，换引擎或构建号后重新验证。当前本机 WebKit 2104 对 `<html>` 的 CSS `zoom` 支持不完整，因此 `assets/js/ui.js` 采用「探测生效则 zoom，否则以 transform 缩放外壳」的双路径，所有涉及缩放的尺寸和坐标统一走 `DF.zoomK()` / `DF.zoomOnFixed()`。
 
-## 5. 引擎行为探针验证法（不信任文档与计算值）
+## 6. 用户报告响应流程
 
-对引擎行为有疑问时（例如"这个 Safari 版本支不支持某个 CSS 属性"），写一个**最小 HTML 探针**：已知尺寸的元素 + 简单断言，一次测一个行为矩阵。方法论：
+用户报告「页面白屏 / 样式错乱 / 点不动」时：
 
-1. 探针元素用固定像素尺寸，断言只看 `getBoundingClientRect()` 的实际渲染值；
-2. 同时测「声明式（样式表）」与「CSSOM 动态赋值」两条路径，两者可能行为不同；
-3. 同时测「流内元素」与「fixed 定位元素」，缩放类属性对两者经常不一致；
-4. `getComputedStyle()` 返回值**不作为生效证据**——实测中出现过计算值显示 `zoom: 2` 而布局完全无视的情况；
-5. 结论必须标注验证所用的引擎与构建号，推广到其他引擎前重新探测。
+1. 先让其强制刷新（`Command + Option + R`），排除陈旧静态资源；记录浏览器与页面 URL。
+2. 读取控制台报错（`Option + Command + C`）和网络请求状态。
+3. 用 Playwright WebKit 按同一路径和输入复现；复现不了再用最小引擎探针判断是否为 Safari 专属差异。
+4. 服务端问题查看运行 `server.js` 的终端日志与同源 `/api/v1` 响应；不要通过修改页面去掩盖后端错误。
 
-本次会话用探针法确认的事实（详见坑档案）：Playwright WebKit 构建 2104 中 html 级 CSS zoom 对内容无任何视觉作用，但会把 fixed 元素的包含块（视口）按 zoom 比例缩小。据此实现了「探测生效则用 zoom、探测失效则用 transform 兜底」的双路径方案（见 `assets/js/ui.js` 的 `applyZoom`）。
+## 7. 状态与持久化断言
 
-## 6. 用户报告响应流程（人工层）
-
-用户报「页面白屏 / 不显示 / 样式错乱 / 点了没反应」时按序处理：
-
-1. **先要求强制刷新**（`Command + Option + R`）——Safari 的陈旧缓存是此类报告的最常见原因，本会话真实发生；
-2. 仍异常时，要用户打开控制台（`Option + Command + C`）读红色报错，最好截图；
-3. 用同源引擎（Playwright WebKit）复现同样操作路径；复现不了再怀疑版本差异（用探针法验证可疑特性）；
-4. 服务端问题先看日志：`tail -20 /tmp/agentflow-server.log`。
-
-## 7. 状态与持久化的断言要点
-
-- 字体大小设置存于 localStorage 键 `df-font`（取值 s / m / l / xl），验证持久化用 `page.reload()` 后读取 `document.getElementById('df-font').value` 与 `document.documentElement.style.zoom`。
-- 注意 Playwright 每次 `browser.newPage` 是全新上下文，localStorage 为空——要测持久化必须在**同一个 page 会话内**先设置再刷新。
-- 原型的业务数据全部是内存模拟数据（`assets/js/mock-data.js`），刷新即重置；跨页传递的临时数据用 sessionStorage（键 `df-new-instance`、`df-new-workspace`，均为单条目）。验证时不要把"刷新后数据消失"当缺陷报。
+- 业务数据由后端拥有：工作流、资产、运行、客户端工作区、预定义任务和触发器在重载后仍来自服务端。页面自己的列表筛选、选择和弹层状态刷新后可以重新初始化。
+- 界面偏好写在 `localStorage`（例如字号、列表视图和最近发起的路径/意图），只影响本机交互；它们不是业务数据，也不能作为跨页或跨用户的正确性依据。演示页的数据只存在浏览器内存中，刷新即复位。
+- 测试 localStorage 持久化时，要在**同一个 page 会话**里先设置、再 `reload()`。新建 page/context 会得到空存储。
+- 运行队列、人工确认结果、超时继续、隐藏状态和 `nextFireAt` 由服务端决定。验证刷新和轮询时，应断言重新请求后的真实状态，而不是仅检查本地变量。
+- 文件、会话和原始图片按需读取；不要因为某次列表没有带出二进制内容就断言功能缺失。测试应直接访问相应只读入口，并覆盖空态、404、超时与流式错误。
