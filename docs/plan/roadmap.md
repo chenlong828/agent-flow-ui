@@ -51,6 +51,7 @@ updated: 2026-12-26
 | M36 | 工作区运行队列页：按工作区请求 `running + queued` 真实顺序，`running` 置顶、`queued` 编号，运行/排队均可勾选或行内终止；轮询、入口与失败重试 | 已完成（2026-12-23；SCN-0031 6/6、SCN-0004 32/32、client-workspaces 20/20、scenarios 118/118、smoke 17/17、test:gate 通过） | `REQ-0045` / `SCN-0031` / `history/works/2026-12-23-workspace-run-queue/` |
 
 | M37 | 计划任务与定时触发器 UI：触发器/计划任务两个一级入口，两行条目列表与筛选分页、五种周期表单、计划任务详情与 intent 模板、自动执行记录与轮询、立即执行（可选宏时间）、引用冲突 `scheduled_task` 展示 | 已完成（2026-12-26；SCN-0032 7/7、SCN-0033 8/8、SCN-0034 6/6、schedule-data 9/9、schedule-model 10/10、smoke 20/20、npm test 通过） | `REQ-0047` / `SCN-0032`–`SCN-0034` / `history/works/2026-12-26-scheduled-tasks-ui/` |
+| M38 | 运行与运营入口调整：工作区移入运行与运营、运行队列提升一级入口；工作区/运行队列默认选可用客户端，运行队列默认首个已登记工作区 | 已完成（2026-12-26；SCN-0035 4/4、SCN-0031 7/7、SCN-0029 11/11、mock-pages 22/22、smoke 20/20、npm test 通过） | `REQ-0048` / `SCN-0035` / `history/works/2026-12-26-workspace-run-queue-entry/` |
 
 > **M1 追溯与验收（2026-10-23 用户要求）**：10 个页面组件已补 `REQ-0002..0011` + M1 场景，组件 frontmatter 反查、`check-docs` 强制。`tools/verify-m1-scenarios.js` 覆盖 10 场景 × 3 正 1 反，40/40 通过；SCN 转 `verified`、REQ 转 `delivered`，R7/R10 关闭。详见 `history/works/2026-10-23-m1-scenario-verification/result.md`。
 

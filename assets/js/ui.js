@@ -11,6 +11,7 @@
     server: '<rect x="2" y="3" width="20" height="7" rx="1.5"/><rect x="2" y="14" width="20" height="7" rx="1.5"/><path d="M6 6.5h.01M6 17.5h.01"/>',
     tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     play: '<circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16" fill="currentColor" stroke="none"/>',
+    queue: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3" cy="6" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="18" r="1"/>',
     chart: '<path d="M12 20V10M18 20V4M6 20v-6"/>',
     folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
     key: '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
@@ -228,12 +229,13 @@
     ] },
     { group: '运行与运营', items: [
       { id: 'instances', label: '运行实例', icon: 'play', href: 'instances.html' },
+      { id: 'run-queue', label: '运行队列', icon: 'queue', href: 'run-queue.html' },
+      { id: 'client-workspaces', label: '工作区', icon: 'folder', href: 'client-workspaces.html' },
       { id: 'scheduled-tasks', label: '计划任务', icon: 'calendar', href: 'scheduled-tasks.html' },
       { id: 'triggers', label: '触发器', icon: 'clock', href: 'triggers.html' },
       { id: 'analytics', label: '效能看板', icon: 'chart', href: 'analytics.html', mockOnly: true }
     ] },
     { group: '基础配置', items: [
-      { id: 'client-workspaces', label: '工作区', icon: 'folder', href: 'client-workspaces.html' },
       { id: 'keys', label: '个人 Key 管理', icon: 'key', href: 'keys.html', mockOnly: true }
     ] }
   ];

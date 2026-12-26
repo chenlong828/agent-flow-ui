@@ -2012,6 +2012,207 @@ async function scn0031T6(browser) {
   } finally { await page.close(); }
 }
 
+async function scn0031T7(browser) {
+  const qA = queueRunFixture(RUN_QUEUE_A, { createdAt: minutesAgo(8), queuedAt: minutesAgo(5) });
+  const qOther = queueRunFixture(RUN_QUEUE_OTHER, {
+    workspacePath: QUEUE_OTHER_WS, createdAt: minutesAgo(4), queuedAt: minutesAgo(2)
+  });
+  const setup = function () { queueBaseFixtures(); addRunFixture(qA); addRunFixture(qOther); };
+
+  const blank = await open(browser, 'run-queue', '', { setup: setup, wait: 700 });
+  try {
+    const page = blank.page;
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('#rq-client').inputValue(), QUEUE_CLIENT, '未带 clientId 时默认选中可用客户端');
+    assert.equal(await page.locator('#rq-workspace').inputValue(), QUEUE_WS, '默认选中该节点第一个已登记工作区');
+    const url = new URL(page.url());
+    assert.equal(url.searchParams.get('clientId'), QUEUE_CLIENT);
+    assert.equal(url.searchParams.get('workspacePath'), QUEUE_WS);
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_OTHER + '"]').count(), 0, '只加载默认工作区的队列');
+    noErrors(blank);
+  } finally { await blank.page.close(); }
+
+  const clientOnly = await open(browser, 'run-queue', 'clientId=' + QUEUE_CLIENT, { setup: setup, wait: 700 });
+  try {
+    const page = clientOnly.page;
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('#rq-workspace').inputValue(), QUEUE_WS, '缺 workspacePath 时默认首个已登记工作区');
+    noErrors(clientOnly);
+  } finally { await clientOnly.page.close(); }
+
+  const explicit = await open(browser, 'run-queue',
+    'clientId=' + QUEUE_CLIENT + '&workspacePath=' + encodeURIComponent(QUEUE_OTHER_WS), { setup: setup, wait: 700 });
+  try {
+    const page = explicit.page;
+    await page.locator('tr[data-run="' + RUN_QUEUE_OTHER + '"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('#rq-workspace').inputValue(), QUEUE_OTHER_WS, '显式 workspacePath 不得被默认值覆盖');
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').count(), 0);
+    noErrors(explicit);
+  } finally { await explicit.page.close(); }
+}
+
+/* ----------------------------- SCN-0035 ----------------------------- */
+const NAV_CLIENT = 'client-nav-01';
+const NAV_OFFLINE = 'client-nav-offline';
+const NAV_BUSY = 'client-nav-busy';
+const NAV_WS_A = '/home/dev/nav-alpha';
+const NAV_WS_B = '/home/dev/nav-beta';
+
+/** 默认选择必须跳过停用、离线、高负载与未绑定节点，命中最后一个可用节点。 */
+function navFixtures() {
+  MOCK.harnesses[0]._disabled = true;
+  MOCK.harnesses[0].clientId = NAV_OFFLINE;
+  MOCK.harnesses[1].clientId = NAV_BUSY;
+  MOCK.harnesses[1].health = '离线';
+  MOCK.harnesses[2].clientId = NAV_BUSY + '-2';
+  MOCK.harnesses[4].clientId = NAV_CLIENT;
+  MOCK.harnesses[4].health = '在线';
+  fakeB1.addWorkspaceFixture(NAV_CLIENT, { name: 'nav-alpha', path: NAV_WS_A });
+  fakeB1.addWorkspaceFixture(NAV_CLIENT, { name: 'nav-beta', path: NAV_WS_B });
+  fakeB1.seedClientFs(NAV_CLIENT, { dirs: [NAV_WS_A, NAV_WS_B] });
+}
+
+async function scn0035T1(browser) {
+  const ctx = await open(browser, 'workflow-list', '', { setup: navFixtures, wait: 600 });
+  const page = ctx.page;
+  try {
+    const groups = await page.locator('.sidebar .nav-group').evaluateAll(function (nodes) {
+      return nodes.map(function (g) {
+        return {
+          title: (g.querySelector('.nav-group-title') || {}).textContent || '',
+          items: Array.from(g.querySelectorAll('.nav-item')).map(function (a) {
+            return {
+              label: (a.querySelector('.lbl') || {}).textContent || '',
+              href: a.getAttribute('href') || ''
+            };
+          })
+        };
+      });
+    });
+    const ops = groups.find(function (g) { return g.title.trim() === '运行与运营'; });
+    assert.ok(ops, '应有运行与运营分组');
+    assert.deepEqual(ops.items.map(function (it) { return it.label.trim(); }),
+      ['运行实例', '运行队列', '工作区', '计划任务', '触发器']);
+    assert.deepEqual(ops.items.map(function (it) { return it.href; }),
+      ['instances.html', 'run-queue.html', 'client-workspaces.html', 'scheduled-tasks.html', 'triggers.html']);
+    assert.equal(groups.some(function (g) { return g.title.trim() === '基础配置'; }), false, '基础配置仅剩演示 Key，默认不显示');
+
+    await page.goto(BASE + '/pages/client-workspaces.html?clientId=' + encodeURIComponent(NAV_CLIENT));
+    await page.waitForSelector('#cws-client');
+    assert.equal(await page.locator('.sidebar .nav-item.active .lbl').innerText(), '工作区');
+    assert.match(await page.locator('.breadcrumb').innerText(), /运行与运营/);
+    assert.match(await page.locator('.breadcrumb').innerText(), /工作区/);
+
+    await page.goto(BASE + '/pages/run-queue.html?clientId=' + encodeURIComponent(NAV_CLIENT) +
+      '&workspacePath=' + encodeURIComponent(NAV_WS_A));
+    await page.waitForSelector('#rq-client');
+    assert.equal(await page.locator('.sidebar .nav-item.active .lbl').innerText(), '运行队列');
+    assert.match(await page.locator('.breadcrumb').innerText(), /运行与运营/);
+    assert.match(await page.locator('.breadcrumb').innerText(), /运行队列/);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0035T2(browser) {
+  const qA = queueRunFixture(RUN_QUEUE_A, {
+    workspacePath: NAV_WS_A, createdAt: minutesAgo(8), queuedAt: minutesAgo(5),
+    extra: { clientId: NAV_CLIENT }
+  });
+  const qB = queueRunFixture(RUN_QUEUE_B, {
+    workspacePath: NAV_WS_B, createdAt: minutesAgo(2), queuedAt: minutesAgo(1),
+    extra: { clientId: NAV_CLIENT }
+  });
+  const ctx = await open(browser, 'workflow-list', '', {
+    setup: function () { navFixtures(); addRunFixture(qA); addRunFixture(qB); },
+    wait: 600
+  });
+  const page = ctx.page;
+  try {
+    await page.locator('.sidebar .nav-item[href="run-queue.html"]').click();
+    await page.waitForURL(/run-queue\.html/, { timeout: 5000 });
+    await page.locator('tr[data-run="' + RUN_QUEUE_A + '"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('#rq-client').inputValue(), NAV_CLIENT, '默认选中第一个可用客户端节点');
+    assert.equal(await page.locator('#rq-workspace').inputValue(), NAV_WS_A, '默认选中该节点第一个已登记工作区');
+    const url = new URL(page.url());
+    assert.equal(url.searchParams.get('clientId'), NAV_CLIENT);
+    assert.equal(url.searchParams.get('workspacePath'), NAV_WS_A);
+    assert.equal(await page.locator('.sidebar .nav-item.active .lbl').innerText(), '运行队列');
+    assert.match(await page.locator('.rq-summary').innerText(), /nav-alpha/);
+    assert.equal(await page.locator('tr[data-run="' + RUN_QUEUE_B + '"]').count(), 0, '不加载其他工作区的队列');
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0035T3(browser) {
+  const ctx = await open(browser, 'workflow-list', '', { setup: navFixtures, wait: 600 });
+  const page = ctx.page;
+  try {
+    await page.locator('.sidebar .nav-item[href="client-workspaces.html"]').click();
+    await page.waitForURL(/client-workspaces\.html/, { timeout: 5000 });
+    await page.waitForSelector('#cws-client');
+    await page.waitForSelector('#cws-list-box .tbl');
+    assert.equal(await page.locator('#cws-client').inputValue(), NAV_CLIENT, '默认选中第一个可用客户端节点');
+    assert.equal(new URL(page.url()).searchParams.get('clientId'), NAV_CLIENT, '默认选择同步 URL');
+    const listText = await page.locator('#cws-list-box').innerText();
+    assert.match(listText, /nav-alpha/);
+    assert.match(listText, /nav-beta/);
+    assert.equal(await page.locator('.sidebar .nav-item.active .lbl').innerText(), '工作区');
+    assert.equal(await page.locator('#cws-add').isDisabled(), false);
+    noErrors(ctx);
+  } finally { await page.close(); }
+}
+
+async function scn0035T4(browser) {
+  function noAvailable() {
+    MOCK.harnesses[0].clientId = NAV_OFFLINE;
+    MOCK.harnesses[0].health = '离线';
+    MOCK.harnesses[1].clientId = NAV_BUSY;
+    MOCK.harnesses[1]._disabled = true;
+    MOCK.harnesses[2].clientId = NAV_BUSY + '-2';
+    fakeB1.addWorkspaceFixture(NAV_OFFLINE, { name: 'offline-ws', path: NAV_WS_A });
+  }
+
+  const wsCtx = await open(browser, 'client-workspaces', '', {
+    setup: noAvailable, initScript: captureRunFetchInit, wait: 800
+  });
+  try {
+    const page = wsCtx.page;
+    await page.waitForSelector('#cws-client');
+    assert.equal(await page.locator('#cws-client').inputValue(), '', '无可用节点时不自动选择');
+    assert.equal(await page.locator('.cws-client-head').count(), 0);
+    assert.match(await page.locator('#cws-content').innerText(), /选择一个客户端节点/);
+    const urls = await page.evaluate(function () { return window.__RUN_FETCHES__ || []; });
+    assert.equal(urls.filter(function (u) { return /\/workspaces/.test(u); }).length, 0, '无可用节点不得请求工作区');
+    noErrors(wsCtx);
+  } finally { await wsCtx.page.close(); }
+
+  const rqCtx = await open(browser, 'run-queue', '', {
+    setup: noAvailable, initScript: captureRunFetchInit, wait: 800
+  });
+  try {
+    const page = rqCtx.page;
+    await page.waitForSelector('#rq-client');
+    assert.equal(await page.locator('#rq-client').inputValue(), '', '无可用节点时不自动选择');
+    assert.match(await page.locator('#rq-area').innerText(), /选择一个客户端节点和工作区/);
+    const urls = await page.evaluate(function () { return window.__RUN_FETCHES__ || []; });
+    assert.equal(urls.filter(function (u) { return /\/runs\?/.test(u); }).length, 0, '无可用节点不得请求运行队列');
+    noErrors(rqCtx);
+  } finally { await rqCtx.page.close(); }
+
+  const explicit = await open(browser, 'client-workspaces', 'clientId=' + NAV_OFFLINE, {
+    setup: noAvailable, wait: 700
+  });
+  try {
+    const page = explicit.page;
+    await page.waitForSelector('#cws-client');
+    await page.waitForSelector('#cws-list-box .tbl');
+    assert.equal(await page.locator('#cws-client').inputValue(), NAV_OFFLINE, 'URL 显式 clientId 优先于默认选择');
+    assert.match(await page.locator('#cws-list-box').innerText(), /offline-ws/);
+    assert.equal(new URL(page.url()).searchParams.get('clientId'), NAV_OFFLINE);
+    noErrors(explicit);
+  } finally { await explicit.page.close(); }
+}
+
 async function scn0022T1(browser) {
   const ctx = await openConfirmRun(browser, confirmRunFixture(RUN_CONFIRM));
   try {
@@ -3655,7 +3856,14 @@ const SCENARIOS = [
     ['SCN-0031-T3', '正', '目录浏览页进入队列；行内终止只取消目标；切换工作区重置 URL 与勾选', scn0031T3],
     ['SCN-0031-T4', '正', '轮询发现运行离开队列后自动刷新并保留仍存在的勾选', scn0031T4],
     ['SCN-0031-T5', '反', '批量终止部分失败：成功项消失、失败项保留勾选并提示成功/失败数', scn0031T5],
-    ['SCN-0031-T6', '反', '队列加载失败显示错误与重试，恢复后重新展示队列', scn0031T6]
+    ['SCN-0031-T6', '反', '队列加载失败显示错误与重试，恢复后重新展示队列', scn0031T6],
+    ['SCN-0031-T7', '正', '缺省进入默认选可用客户端与首个已登记工作区；显式 clientId/workspacePath 不被覆盖', scn0031T7]
+  ]],
+  ['SCN-0035', '运行与运营下的工作区与运行队列入口', [
+    ['SCN-0035-T1', '正', '默认导航：运行队列与工作区在运行与运营下，激活项、链接与面包屑同步', scn0035T1],
+    ['SCN-0035-T2', '正', '点击运行队列一级入口：默认选可用客户端与首个已登记工作区并加载队列', scn0035T2],
+    ['SCN-0035-T3', '正', '点击工作区一级入口：默认选可用客户端并加载其已登记工作区', scn0035T3],
+    ['SCN-0035-T4', '反', '无可用节点不自动选择也不请求工作区/队列；显式 clientId 仍优先', scn0035T4]
   ]],
   ['SCN-0022', '执行中确认点（MCP confirmation_request）', [
     ['SCN-0022-T1', '正', '按 verdict.kind 识别执行中确认点并渲染问题/上下文/选项', scn0022T1],

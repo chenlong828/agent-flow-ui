@@ -279,17 +279,17 @@ async function scn0029T1(browser) {
   const page = ctx.page;
   try {
     await page.waitForSelector('#cws-client');
-    assert.equal(await page.locator('.cws-client-head').count(), 0, '未选择 client 不应显示工作区列表');
-    assert.equal((await apiRequestUrls(page, '/workspaces')).length, 0, '未选择 client 不得请求 API-63');
-    assert.equal(await page.locator('#cws-add').isDisabled(), true);
+    assert.equal(await page.locator('#cws-client').inputValue(), CLIENT, '未带 clientId 时默认选中第一个可用客户端节点');
+    assert.match(page.url(), /clientId=client-stub-01/, '默认选择同步到 URL');
+    await page.waitForSelector('#cws-list-box .tbl');
+    await waitForText(page, '#cws-list-box', 'app');
+    assert.equal(await page.locator('.cws-client-head').count(), 1, '默认选中后显示该节点的工作区');
+    assert.equal(await page.locator('#cws-add').isDisabled(), false);
     const options = await page.locator('#cws-client option').allTextContents();
     assert.ok(options.some(function (x) { return x.includes('build-01'); }));
     assert.ok(options.some(function (x) { return x.includes('agent-07'); }));
     assert.equal((await page.locator('#page-body').innerText()).includes('全部客户端'), false);
 
-    await page.selectOption('#cws-client', CLIENT);
-    await page.waitForSelector('#cws-list-box .tbl');
-    await waitForText(page, '#cws-list-box', 'app');
     const paths = await page.locator('#cws-list-box .cws-path').allTextContents();
     assert.deepEqual(paths, [APP, PROJECTS + '/lib']);
     assert.equal(await page.locator('#cws-add').isDisabled(), false);
@@ -315,6 +315,10 @@ async function scn0029T1(browser) {
     await page.selectOption('#cws-client', CLIENT3);
     await waitForText(page, '#cws-list-box', '该节点暂无已登记工作区');
     assert.equal((await page.locator('#cws-list-box').innerText()).includes('app'), false);
+
+    await page.selectOption('#cws-client', '');
+    await waitForText(page, '#cws-content', '选择一个客户端节点');
+    assert.equal(await page.locator('.cws-client-head').count(), 0, '手动清空后不显示工作区');
     noErrors(ctx);
   } finally { await page.close(); }
 }

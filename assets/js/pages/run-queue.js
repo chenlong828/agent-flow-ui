@@ -10,6 +10,7 @@ import { DF } from '../ui.js';
 import { request } from '../shared/http.js';
 import { createRunData, errorText, RUN_STATE } from '../run/data.js';
 import { listWorkspaces, errorText as workspaceErrorText } from '../client-workspaces/data.js';
+import { firstAvailableClientNode } from '../shared/client-nodes.js';
 
 const { esc, icon, tag } = DF;
 const runs = createRunData();
@@ -445,10 +446,7 @@ function changeWorkspace(path) {
 function refreshPage() {
   if (state.busy) return;
   if (state.clientId) {
-    loadWorkspaces(state.clientId).then(function () {
-      if (state.clientId && state.workspacePath) loadQueue({ silent: false });
-      else render();
-    });
+    loadWorkspaces(state.clientId);
   } else {
     render();
   }
@@ -471,12 +469,16 @@ async function loadClients() {
     return;
   }
   state.client = findClient(state.clientId);
-  if (state.clientId) {
-    await loadWorkspaces(state.clientId);
-    if (state.clientId && state.workspacePath) loadQueue({ silent: false });
-  } else {
-    render();
+  if (!state.clientId) {
+    const preferred = firstAvailableClientNode(state.clients);
+    if (preferred) {
+      state.clientId = preferred.clientId;
+      state.client = preferred;
+      replaceUrl();
+    }
   }
+  if (state.clientId) await loadWorkspaces(state.clientId);
+  else render();
 }
 
 async function loadWorkspaces(clientId) {
@@ -496,6 +498,12 @@ async function loadWorkspaces(clientId) {
     state.workspaces = { status: 'error', items: [], error: workspaceErrorText(err, 'list') };
   }
   render();
+  if (state.workspaces.status !== 'ready' || state.clientId !== clientId) return;
+  if (!state.workspacePath && state.workspaces.items.length) {
+    changeWorkspace(state.workspaces.items[0].path);
+  } else if (state.workspacePath) {
+    loadQueue({ silent: false });
+  }
 }
 
 function schedule() {
@@ -559,7 +567,7 @@ function init() {
   state.client = null;
   body = DF.renderShell({
     pendingCount: 0,
-    active: 'instances',
+    active: 'run-queue',
     breadcrumb: [{ label: '运行与运营' }, { label: '运行队列' }],
     title: '运行队列',
     subtitle: '当前工作区的执行与排队运行；顺序由后端调度返回',

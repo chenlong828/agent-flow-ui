@@ -2,7 +2,7 @@
 layer: requirements
 module: instances
 status: delivered
-updated: 2026-12-23
+updated: 2026-12-26
 req: REQ-0045
 ---
 
@@ -18,4 +18,4 @@ req: REQ-0045
 | 约束 | 页面只消费编排侧 `/api/v1`：队列列表使用 `GET /runs?state=running&state=queued&clientId=<clientId>&workspacePath=<absolutePath>&sort=queue&limit=200`，终止使用 `POST /runs/{id}/cancel`；展示顺序只取后端返回的 `items`，`running` 置顶、`queued` 从 1 开始编号，不展示预计等待时间；`running` 与 `queued` 都可单条或勾选终止，批量确认提示包含正在执行的数量；逐条取消成功/失败分别计数，失败项保留勾选并提示，不自动重试；队列按现有 5s 节奏轮询，离开队列的运行消失、仍存在的运行保留勾选；切换客户端/工作区清空选择并忽略旧请求返回；不新增运行时依赖、不回落 MOCK。 |
 | 影响场景 | `SCN-0031`（工作区运行队列查看与终止，T1–T6） |
 | 澄清记录 | 2026-12-23 用户确认：① 新建独立「运行队列」页，从工作区列表/浏览页带 `clientId` + `workspacePath` 进入，页面可切换已登记工作区；② 由编排侧补按工作区过滤/字段，UI 不做 N+1；③ 终止交互支持勾选多条 + 单行终止。同日编排侧按用户确认扩展为 `running + queued` 真实执行顺序（`sort=queue`），UI 按交接改为运行与排队同页展示、queued 按返回顺序编号、两类运行都可取消。 |
-| 状态 | `delivered`（2026-12-23；`SCN-0031` 6/6） |
+| 状态 | `delivered`（2026-12-23；`SCN-0031` 6/6；2026-12-26 随 `REQ-0048` 补默认入口 T7 后 7/7） |

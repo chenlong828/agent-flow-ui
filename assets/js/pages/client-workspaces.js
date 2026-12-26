@@ -12,6 +12,7 @@ import {
   errorText as workspaceErrorText, workspaceConflictField
 } from '../client-workspaces/data.js';
 import { isValidAbsolutePosixPath } from '../client-workspaces/paths.js';
+import { firstAvailableClientNode } from '../shared/client-nodes.js';
 
 const { esc, icon } = DF;
 const HEALTH_TXT = { online: '在线', offline: '离线', overloaded: '高负载', unknown: '未知' };
@@ -245,7 +246,9 @@ async function loadClients() {
       renderContent();
     }
   } else {
-    renderContent();
+    const preferred = firstAvailableClientNode(state.clients);
+    if (preferred) activateClient(preferred.clientId);
+    else renderContent();
   }
 }
 
@@ -399,7 +402,7 @@ function onBodyClick(e) {
 function init() {
   body = DF.renderShell({
     active: 'client-workspaces',
-    breadcrumb: [{ label: '基础配置' }, { label: '工作区' }],
+    breadcrumb: [{ label: '运行与运营' }, { label: '工作区' }],
     title: '工作区',
     subtitle: '按客户端节点查看已登记的目录；登记只保存名称与绝对路径',
     actions: '<button class="btn primary" id="cws-add">' + icon('plus', 14) + '手动登记</button>'

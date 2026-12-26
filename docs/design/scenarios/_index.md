@@ -12,9 +12,9 @@ updated: 2026-12-26
 
 ## 统计
 
-- 场景：32
-- 文档用例：214
-- Playwright runner：124
+- 场景：33
+- 文档用例：219
+- Playwright runner：129
 - 其他执行层：90（引擎 / BFF / 真实 B1）
 
 ## 清单
@@ -53,3 +53,4 @@ updated: 2026-12-26
 | SCN-0032 | SCN-0032 定时触发器管理 | operations / scheduled-tasks | verified | `design/scenarios/operations/scheduled-tasks/manage-triggers/scenario.md` |
 | SCN-0033 | SCN-0033 计划任务管理 | operations / scheduled-tasks | verified | `design/scenarios/operations/scheduled-tasks/manage-scheduled-tasks/scenario.md` |
 | SCN-0034 | SCN-0034 计划任务执行与记录 | operations / scheduled-tasks | verified | `design/scenarios/operations/scheduled-tasks/run-scheduled-task/scenario.md` |
+| SCN-0035 | SCN-0035 运行与运营下的工作区与运行队列入口 | operations / instances | verified | `design/scenarios/operations/instances/workspace-run-queue-entry/scenario.md` |

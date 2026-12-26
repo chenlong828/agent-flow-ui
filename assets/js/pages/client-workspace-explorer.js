@@ -447,7 +447,7 @@ function init() {
   state.requestedPath = DF.qs('path') || null;
   body = DF.renderShell({
     active: 'client-workspaces',
-    breadcrumb: [{ label: '基础配置' }, { label: '工作区', href: 'client-workspaces.html' }, { label: '浏览目录' }],
+    breadcrumb: [{ label: '运行与运营' }, { label: '工作区', href: 'client-workspaces.html' }, { label: '浏览目录' }],
     title: '浏览目录',
     subtitle: '只读查看客户端节点上的目录与文件'
   });

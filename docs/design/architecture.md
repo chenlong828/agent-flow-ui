@@ -27,7 +27,7 @@ updated: 2026-12-26
 | `CMP-ui-shell` | 20 页公共外壳 | `assets/js/ui.js` | 顶栏、左侧导航、面包屑/页头、用户区、待确认角标、字号缩放、`DF.*` 原语 |
 | `CMP-workflow-list` | `pages/workflow-list.html` | `workflow-list.js` | B3 工作流列表、筛选、统计、新建向导/复制/改名/删除/导入导出；无运行入口 |
 | `CMP-workflow-editor` | `pages/workflow-editor.html?id=` | `workflow-editor.js` + `workflow/views/*` + `workflow/expert-picker.js` | 画布阶段/节点/边编辑、双击 90% 属性弹层、专家卡片与选择弹层、本地校验、手动保存、DSL 预览与导出；无发布/版本/运行 |
-| `CMP-instances` | `instances.html` + `instance-detail.html?id=` + `run-queue.html?clientId=&workspacePath=` | `instances.js`、`instance-detail.js`、`run-queue.js` | 运行列表（提交内容摘要与两行条目）、运行队列（当前工作区 running+queued 真实顺序、运行/排队行均可勾选或行内终止）、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择；路径选择器含已登记工作区与本机历史）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径与全窗口阅读、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、同工作区多运行排队（`queued` 活动态、排队横幅、决策/续跑排队提示）、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentPreview）、按轮会话日志下载；后端未提供的控制入口置灰 |
+| `CMP-instances` | `instances.html` + `instance-detail.html?id=` + `run-queue.html?clientId=&workspacePath=`（运行与运营一级入口） | `instances.js`、`instance-detail.js`、`run-queue.js` | 运行列表（提交内容摘要与两行条目）、运行队列（当前工作区 running+queued 真实顺序、运行/排队行均可勾选或行内终止；缺省默认选可用客户端与首个已登记工作区）、轨迹图（共享画布几何 + 保存视口）、发起运行（工作流+Harness+路径+意图，记住最近选择；路径选择器含已登记工作区与本机历史）、节点多轮历史弹层、专家/文件/执行会话/会话日志 Tab、页头任务文件、节点历次提示词调试、文件绝对路径与全窗口阅读、执行会话概览紧凑化、终止、人工确认（confirm 节点与 MCP 执行中确认点）、超时节点继续执行、同工作区多运行排队（`queued` 活动态、排队横幅、决策/续跑排队提示）、历史运行快照展示（RunDetail.graph/workflowName/expertName/intentPreview）、按轮会话日志下载；后端未提供的控制入口置灰 |
 | `CMP-schedules` | `pages/triggers.html` + `pages/scheduled-tasks.html` + `pages/scheduled-task-detail.html?id=` | `triggers.js`、`scheduled-tasks.js`、`scheduled-task-detail.js`、`schedule/{task-form,execute}.js` | 定时触发器与计划任务：两个一级入口、两行条目列表与筛选分页、五种周期表单、计划任务详情（intent 原文与自动执行记录）、立即执行（可选 macroTime）、引用冲突展示；不复制运行状态 |
 | `CMP-run-files` | `instance-detail.html` 节点弹层/页头任务文件 | `run/views/files.js` | 运行任务文件只读浏览：根切换、面包屑、目录懒加载、Markdown/代码高亮与行号/Mermaid/图片/文本/二进制/截断预览、当前文本/图片下载、全窗口阅读（100% 视口、列表可折叠） |
 | `CMP-run-session` | `instance-detail.html` 节点弹层执行会话 | `run/views/session.js` | 执行会话只读：详情、历史事件、`EventSource` 实时追加、raw 下载；无 sessionId |
@@ -37,7 +37,7 @@ updated: 2026-12-26
 | `CMP-tools` | `pages/tools.html` | `tools.js` | 工具注册表、注册、模拟调试、引用方、删除保护 |
 | `CMP-analytics` | `pages/analytics.html` | `analytics.js` | KPI、趋势、阶段准出、评审记录、Skill 审计（只读） |
 | `CMP-workspaces` | `workspaces.html` + `workspace-detail.html?id=` | `workspaces.js`、`workspace-detail.js` | 旧 MOCK 工作区列表、三步新建、详情、连通性、归档/清理；隐藏演示 |
-| `CMP-client-workspaces` | `pages/client-workspaces.html` + `pages/client-workspace-explorer.html?clientId=&path=` | `client-workspaces/{data,paths,file-view}.js`、对应页面 JS | 按 client 注册/解除工作区、目录浏览、文件只读预览（代码高亮与行号、Mermaid、图片）、当前文本/图片下载与全屏阅读、新建一级目录、登记当前目录；为工作区提供「运行队列」入口 |
+| `CMP-client-workspaces` | `pages/client-workspaces.html` + `pages/client-workspace-explorer.html?clientId=&path=` | `client-workspaces/{data,paths,file-view}.js`、对应页面 JS | 按 client 注册/解除工作区（位于运行与运营；缺省默认选可用客户端）、目录浏览、文件只读预览（代码高亮与行号、Mermaid、图片）、当前文本/图片下载与全屏阅读、新建一级目录、登记当前目录；为工作区提供「运行队列」入口 |
 | `CMP-keys` | `pages/keys.html` | `keys.js` | git/LLM Key 列表、添加、掩码、校验、绑定用途、删除 |
 
 ### 2.2 共享模块与基础设施
@@ -55,6 +55,7 @@ updated: 2026-12-26
 | 运行数据服务 | `assets/js/run/data.js` | `CMP-run-data` §0 的 16 个操作 + 状态词表（含 `queued` 活动态） | B4 run 唯一读写入口；页面不得直接 `fetch /api/v1/runs*`；含初始资料上传/删除/列表/内容 URL 与 client 文件/session 只读方法；规格见 `components/run-data/spec.md` |
 | 计划任务数据服务 | `assets/js/schedule/data.js` | `CMP-schedule-data` §0 的 14 个操作 + 错误映射 | API-71–84 唯一读写入口；页面不得直接 `fetch /api/v1/{triggers,scheduled-tasks}`；规格见 `components/schedule-data/spec.md` |
 | 计划任务模型 | `assets/js/schedule/model.js` | 周期摘要、时区格式化、nextFire 原因、路径/字节/macroTime 校验、intent 预览 | 无 DOM/网络；供计划任务三页与任务表单共用 |
+| 客户端节点可用性 | `assets/js/shared/client-nodes.js` | `isAvailableClientNode(node)`、`firstAvailableClientNode(nodes)` | 无 DOM/网络；「可用」= 已绑定 client、已启用且在线；工作区与运行队列默认入口共用 |
 | 工作区选择器 | `assets/js/shared/workspace-picker.js` | `workspacePickerHtml`、`mountWorkspacePicker` | 发起运行与计划任务表单共用；已登记工作区 + 最近路径 + 手输；只读 launch-prefs |
 | 引用冲突 | `assets/js/shared/reference-text.js`、`shared/reference-dialog.js` | 引用类型标签、`scheduled_task` 文案、可跳转的冲突弹层 | 工作流 / Harness / 触发器删除共用；没有 `scheduled_task` 时保留原 run 提示 |
 | Markdown 编辑器适配 | `assets/js/shared/markdown-editor.js` | `mountMarkdown/destroyMarkdown` | Milkdown 7.7.0（`DEP-0001`）唯一入口；Skill 正文与运行意图共用；不泄漏第三方类型 |
@@ -82,6 +83,7 @@ updated: 2026-12-26
 | 工作流两页 / 运行详情 | `shared/canvas-geometry` | 画布几何与视口 transform | 同步，ESM import | 同一份连线几何；编辑器与运行页只各自组装 SVG/节点 HTML |
 | 运行两页与运行队列 | `run/data` | B4 `/api/v1/runs*`、启动端点与 `/api/v1/run-inputs` | HTTP，同源 | 唯一读写入口；不推断状态机、不缓存；含初始资料上传/删除/列表/内容 URL、client 文件/session 只读方法（含 `fileRawUrl`）、SSE/raw URL、超时续跑端点 |
 | 客户端工作区两页 | `client-workspaces/data` | `API-63`–`API-70` | HTTP，同源 | 工作区登记/解除、目录列表/读文本/建目录/图片 raw URL 的唯一数据入口；页面不直接 fetch client |
+| 客户端工作区 / 运行队列 | `shared/client-nodes` | `isAvailableClientNode` / `firstAvailableClientNode` | 同步，ESM import | 可用节点 = 已绑定 client、启用且 `health=online`；按 API 返回顺序取第一个；不探测健康、不写节点 |
 | 计划任务三页 | `schedule/data` | API-71–84 的 14 个操作 | HTTP，同源 | 唯一读写入口；写带 `If-Match`；不直连 3101 |
 | 计划任务三页 | `schedule/model` | 周期摘要、时区格式化、nextFire 原因、校验、预览 | 同步，ESM import | 无 DOM/网络；不计算 nextFireAt |
 | 计划任务三页 | `workflow/data` / `api.js` | `WorkflowSummary`、`HarnessSummary` | 异步 HTTP | 只按 ID 联查名称与停用提示 |
@@ -204,18 +206,18 @@ updated: 2026-12-26
 
 | 组件 | check-docs（模块卡 + REQ/SCN） | Playwright 20 页 | 场景 | 人工 Safari |
 |---|---|---|---|---|
-| `CMP-ui-shell` | ✓ | ✓ | `SCN-0001` verified（45/45） | 待验收（R9） |
+| `CMP-ui-shell` | ✓ | ✓ | `SCN-0001` verified（45/45）+ `SCN-0020` 22/22 + `SCN-0035` 4/4 | 待验收（R9） |
 | `CMP-workflow-list` | ✓ | ✓ | `SCN-0018` verified（15/15） | — |
 | `CMP-workflow-editor` | ✓ | ✓ | `SCN-0019` verified（28/28） | — |
 | `CMP-workflow-data` | ✓ | — | `SCN-0018/0019` 页面路径 + 26 条纯逻辑 | — |
 | `CMP-run-data` | ✓ | — | `SCN-0004` 页面路径 | — |
 | `CMP-schedules` | ✓ | ✓ | `SCN-0032` 7/7 + `SCN-0033` 8/8 + `SCN-0034` 6/6 | — |
 | `CMP-schedule-data` | ✓ | — | `SCN-0032`–`SCN-0034` 页面路径 + `tests/shared/schedule-data.test.js` 9/9 | — |
-| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（32/32）+ `SCN-0031` verified（6/6）+ `SCN-0022` verified（8/8）+ `SCN-0021` verified（19/19）+ `SCN-0030` verified（4/4） | — |
+| `CMP-instances` | ✓ | ✓ | `SCN-0004` verified（32/32）+ `SCN-0031` verified（7/7）+ `SCN-0035` verified（4/4）+ `SCN-0022` verified（8/8）+ `SCN-0021` verified（19/19）+ `SCN-0030` verified（4/4） | — |
 | `CMP-skills` | ✓ | ✓ | `SCN-0005` 4/4 + `SCN-0014` 5/5 + `SCN-0015` 4/4 + `SCN-0016` 4/4 + `SCN-0017` 4/4；引擎 29/29；`SCN-0013` 已废弃 | — |
 | `CMP-experts` | ✓ | ✓ | `SCN-0006` verified（4/4） | — |
 | `CMP-harnesses` | ✓ | ✓ | `SCN-0007` verified（4/4）+ `SCN-0028` verified（5/5） | — |
-| `CMP-client-workspaces` | ✓ | ✓ | `SCN-0029` verified（5/5） | — |
+| `CMP-client-workspaces` | ✓ | ✓ | `SCN-0029` verified（11/11）+ `SCN-0035`（4/4） | — |
 | `CMP-tools` | ✓ | ✓ | `SCN-0008` verified（4/4） | — |
 | `CMP-analytics` | ✓ | ✓ | `SCN-0009` verified（4/4） | — |
 | `CMP-workspaces` | ✓ | ✓ | `SCN-0010` verified（4/4） | — |
@@ -225,7 +227,7 @@ updated: 2026-12-26
 - 语法层：`node --check` 全部页面 JS、`bff/*.js`、`tests/bff/*.js`。
 - 结构层：`node tools/smoke-test.js`（Playwright WebKit；20/20 页面）。
 - 引擎层：`node tools/verify-user-menu.js`（需 Playwright WebKit 与运行中的 `:3000`）。
-- 业务场景层：`node tools/verify-m1-scenarios.js`（Playwright，各场景至少 3 正 1 反）+ `node tools/verify-client-workspaces.js`（SCN-0028–0030，14/14）+ `node tools/verify-scheduled-tasks.js`（SCN-0032–0034，21/21）；工作流：`npm run test:workflow`（纯逻辑 32/32 + SCN-0018 15/15 + SCN-0019 24/24）；B1 真实验证：`tools/verify-b1-pages.js`（读 4/4）；`tools/verify-b1-writes.js`（写 4/4，2026-10-30 已确认并清理）。
+- 业务场景层：`node tools/verify-m1-scenarios.js`（Playwright，各场景至少 3 正 1 反）+ `node tools/verify-client-workspaces.js`（SCN-0028–0030，20/20）+ `node tools/verify-scheduled-tasks.js`（SCN-0032–0034，21/21）；工作流：`npm run test:workflow`（纯逻辑 32/32 + SCN-0018 15/15 + SCN-0019 24/24）；B1 真实验证：`tools/verify-b1-pages.js`（读 4/4）；`tools/verify-b1-writes.js`（写 4/4，2026-10-30 已确认并清理）。
 - BFF 层：`npm run test:bff`（Node `node:test` + stub 上游；20 条契约断言，含默认 API_BASE 3101、`If-None-Match`/304 与图片 raw 流式）。
 - 人工层：Safari 走查为发布门禁；未完成不宣称“浏览器全兼容”。
 - **M1 十页 + B1/Skill v2/Skill 专门页 + 客户端节点/工作区场景已 verified**：M1 40/40；全量 Playwright 场景见 `design/scenarios/_index.md`；专门页另加引擎层 29/29。

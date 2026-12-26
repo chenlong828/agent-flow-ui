@@ -5,12 +5,12 @@ status: verified
 flow: client-workspace
 scenario: SCN-0029
 execution: playwright
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # SCN-0029 客户端工作区注册、目录浏览与文件查看
 
-> 状态：verified（2026-12-23）。需求：`REQ-0040` / `REQ-0043` / `REQ-0044` / `REQ-0046`。历史工序与交互设计见 `history/works/2026-12-19-client-workspaces/interaction-design.md`。
+> 状态：verified（2026-12-26）。需求：`REQ-0040` / `REQ-0043` / `REQ-0044` / `REQ-0046` / `REQ-0048`。历史工序与交互设计见 `history/works/2026-12-19-client-workspaces/interaction-design.md`。
 
 ## 入口
 
@@ -20,7 +20,7 @@ updated: 2026-12-23
 
 ## 运行序
 
-1. 工作区页先读 `/harnesses?limit=200` 得到可选的已绑定 `clientId` 节点；未选择客户端节点时不展示任何工作区、不调 `API-63`；选择后只读取该 client 的 `GET /clients/{clientId}/workspaces`，不加载其他 client、不提供「全部客户端」。切换 client 时清空搜索与上一个 client 的列表；可按当前 client 的名称/路径搜索。
+1. 工作区页先读 `/harnesses?limit=200` 得到可选的已绑定 `clientId` 节点；URL 未带 `clientId` 时默认选中按返回顺序第一个可用节点（已绑定 client、`enabled=true` 且 `health='online'`），并加载该 client 的 `GET /clients/{clientId}/workspaces`、把 `clientId` 同步到 URL；无可用节点时保持未选择提示、不调 `API-63`。也可手动选择任一已绑定 client（含离线/停用）；URL 显式 `clientId` 优先。选择后只读取当前 client，不加载其他 client、不提供「全部客户端」。切换 client 时清空搜索与上一个 client 的列表；可按当前 client 的名称/路径搜索。
 2. 选中 client 后，选中头提供「浏览该节点目录」；顶部「手动登记」弹窗锁定当前 client，填写名称与绝对路径后登记，未选 client 或无已绑定 client 时不可用并说明原因。登记成功后刷新当前 client 列表；重复名称/路径按 `409 workspace_conflict` 的 `details.field` 显示字段错误。
 3. 目录浏览：未带 `path` 时调用 `GET /clients/{clientId}/files` 取 home；带 `path` 时进入该路径；点击目录逐层进入，支持「主目录」、面包屑/绝对路径跳转与刷新；列出 `entries` 的名称、类型、大小/时间，`truncated` 时显示「目录条目超过 2000 条，仅显示前 2000 条」。
 4. 文件查看：点击文本文件调用 `GET /clients/{clientId}/files/content?path=<绝对路径>`；Markdown 按 Markdown 渲染（`mermaid` 围栏异步渲染为图），其他文本按带行号栏的代码预览展示并由按需加载的 highlight.js 高亮，`.mmd`/`.mermaid` 文件直接渲染 Mermaid，未知语言与纯文本保持原文；Mermaid 语法/加载失败时保留源码并提示；受支持图片（PNG/JPEG/GIF/WebP/BMP/AVIF）用同源 `API-70` raw URL 通过 `<img>` 直接加载，失败时按响应显示类型不支持、超限、文件不存在、能力缺失或工作区文件面未开启；其他二进制只显示元数据与「二进制文件，暂不支持预览」，`truncated` 时提示已截断。文件头「下载」按钮下载当前文本/Markdown/代码/Mermaid（已读取内容）与受支持图片（fetch raw URL 原字节），非图片二进制与截断文本禁用并说明原因，图片下载失败只 Toast 不产生文件。文件视图提供「全屏阅读」：100% 视口、文件列表可折叠、Esc 只退出阅读层，行为与 `CMP-run-files` 一致；图片不在全屏阅读范围内。
@@ -33,17 +33,17 @@ updated: 2026-12-23
 - `API-63`–`API-68` 与 `API-70` 的请求/响应、错误码与路径口径：工作区按 client 归属，同一 client 名称与路径各唯一；`path` 是绝对、规范化的 POSIX 路径；`API-66` 省略 `path` 时从 home 起；`API-67` 文本上限 1 MiB、二进制只返回元数据；`API-68` 只建一级空目录，不递归、不覆盖；`API-70` 返回图片原始字节，不新增 JSON DTO。
 - `Workspace` / `WorkspaceDirectoryListing` / `WorkspaceFileContent` 的 DTO 字段与 `truncated` 语义；不向 DTO 添加页面推导字段。
 - `client` 文件面要求已 poll 且声明 `workspace-files`；文件内容不落盘、页面不持久化、不直连 client。
-- 工作区页同一时刻只查看一个 client；未选 client 不请求 `API-63`，选择切换不得保留上一个 client 的列表；不提供跨 client 汇总，不要求后端聚合端点。
+- 工作区页同一时刻只查看一个 client；未选 client（无可用节点或手动清空）不请求 `API-63`，选择切换不得保留上一个 client 的列表；不提供跨 client 汇总，不要求后端聚合端点。默认选中只影响初始选择，不缩短可选节点集合（离线/停用节点仍可手选）；可用节点判定为已绑定 client、启用且在线。
 - 文件预览与全屏阅读的既有不变量（`CMP-run-files` 的 `SCN-0021` 行为）：只读、二进制/截断/2000 条提示、Esc 只退阅读层；不新增文件编辑或终端入口；文本下载只消费已读取的完整 `content`，图片与图片下载只消费 `API-70` raw URL，不新增文件 DTO；图片不在全屏阅读范围内。
 - 不改变 `CMP-workspaces` 的隐藏 MOCK 演示页与 `SCN-0010` 的现有断言；新页面不复用 `MOCK` 数据。
 
 ## 测试
 
-执行层：Playwright WebKit + fake B1 测试替身；`node tools/verify-client-workspaces.js SCN-0029`。最近一次执行：2026-12-23，11/11 通过。
+执行层：Playwright WebKit + fake B1 测试替身；`node tools/verify-client-workspaces.js SCN-0029`。最近一次执行：2026-12-26，11/11 通过。
 
 | ID | 类型 | 断言 | 对应脚本 |
 |---|---|---|---|
-| SCN-0029-T1 | 正 | 工作区页未选择 client 时不显示任何工作区、不请求 `API-63`；选择后只显示该 client 的名称、路径与登记时间，切 client 重新加载且不混入上一个 client；名称/路径搜索得到当前 client 的正确子集；未选择、无绑定 client、选中 client 空列表各自有空态与下一步入口 | `tools/verify-client-workspaces.js#scn0029T1` |
+| SCN-0029-T1 | 正 | 工作区页 URL 未带 `clientId` 时默认选中第一个可用客户端节点并加载其工作区、同步 URL（跳过停用/离线/高负载/未绑定）；只显示该 client 的名称、路径与登记时间，切 client 重新加载且不混入上一个 client；名称/路径搜索得到当前 client 的正确子集；手动清空、无绑定 client、选中 client 空列表各自有空态与下一步入口 | `tools/verify-client-workspaces.js#scn0029T1` |
 | SCN-0029-T2 | 正 | 进入目录浏览可从 home 或指定路径列目录，面包屑/路径输入/主目录可跳转；Markdown 渲染、代码文本、二进制、截断提示与目录 2000 条提示均按服务端返回显示；全屏阅读进入 100% 视口、可折叠列表、Esc 退出 | `tools/verify-client-workspaces.js#scn0029T2` |
 | SCN-0029-T3 | 正 | 新建一级目录后刷新并进入；登记当前目录成功并提示已登记；重复名称/路径按字段显示冲突且不写入；解除登记二次确认后记录消失，提示不删除目录 | `tools/verify-client-workspaces.js#scn0029T3` |
 | SCN-0029-T4 | 正 | 文件/目录区在 client 离线、无 `workspace-files` 能力、权限不足、文件不存在、父目录缺失、目录已存在时分别显示对应错误，不显示为空目录；地址栏非法路径不发请求 | `tools/verify-client-workspaces.js#scn0029T4` |
