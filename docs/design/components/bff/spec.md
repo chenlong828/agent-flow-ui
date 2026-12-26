@@ -5,7 +5,7 @@ component: CMP-bff
 requirement: REQ-0012
 scenario: SCN-0012
 status: active
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # 同源 BFF
@@ -26,7 +26,7 @@ updated: 2026-12-23
 - 依赖：仅 Node 内置 `http`/`https`/`crypto`；由 `server.js` 组合根挂载；不得 import `DF`/`MOCK`/页面模块/后端源码。
 - 冷热属性：热（所有 B1 页面请求经此，同步，失败对用户可见）。
 - 变化轴：`API_BASE`、超时、body 上限与单路径例外；后续若加登录/限流/审计，只加在转发边界，不改 DTO。
-- 验证入口：`npm run test:bff`（stub 上游，19/19 通过，含 `tests/bff/stream.test.js`）；`npm run test:b1-pages` / `npm run test:b1-writes`（真实 B1，需先启动 BFF 与后端）；`node bff/standalone.js`；`curl http://127.0.0.1:3000/healthz` 与 `/api/v1/skills`。
+- 验证入口：`npm run test:bff`（stub 上游，20/20 通过，含 `tests/bff/stream.test.js` 与默认 API_BASE 3101 断言）；`npm run test:b1-pages` / `npm run test:b1-writes`（真实 B1，需先启动 BFF 与后端）；`node bff/standalone.js`；`curl http://127.0.0.1:3000/healthz` 与 `/api/v1/skills`。
 - 验证计划：透传/409/文档 304/405/413/504/502/白名单 + 导入路径放宽→`test:bff` 13 条；流式 SSE 首帧不缓冲、`Last-Event-ID`、raw 头、图片 raw 头、能力错误体、断开 abort、上游错误体→`stream.test.js` 6 条；真实 B1→`test:b1-pages/writes`；四页场景 SCN-0012。
 - 预算：源码 + 测试约 20 KB；组件上限 120k token，远低于上限。
 - 单独运行：`PORT=3001 node bff/standalone.js`（只起 BFF，便于组件验证；生产由 `node server.js` 同进程挂载）。
@@ -38,7 +38,7 @@ updated: 2026-12-23
 `CMP-bff` 是**技术边界组件**，不是业务薄层。浏览器把 `/api/v1/*` 当作同源 API 使用，BFF 只负责把 HTTP 语义完整送到 B1 后端。任何字段改名、枚举翻译、revision 管理、专家装配都属于浏览器数据层或后端，不属于这里。
 
 ```text
-浏览器 → /api/v1/*（同源 3000） → CMP-bff → B1 后端（3100）
+浏览器 → /api/v1/*（同源 3000） → CMP-bff → B1 后端（3101）
 ```
 
 ## 2 契约
@@ -83,7 +83,7 @@ updated: 2026-12-23
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `API_BASE` | `http://127.0.0.1:3100` | B1 后端地址，只取 origin |
+| `API_BASE` | `http://127.0.0.1:3101` | B1 后端地址，只取 origin |
 | `BFF_TIMEOUT_MS` | `10000` | 上游超时 |
 | `BFF_MAX_BODY` | `25165824` | 请求体上限（字节）；`import-bundle` 固定 513 MiB 不受此值约束 |
 | `PORT` | `3000` | 静态 + BFF 同端口 |

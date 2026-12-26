@@ -8,14 +8,14 @@
  * - 运行期只读字段（Harness.health、Tool.status、Skill.version）由后端决定，脚本不伪造。
  *
  * 用法：
- *   node tools/demo-seed.mjs            # 默认 http://127.0.0.1:3100
- *   API_BASE=http://127.0.0.1:3100 node tools/demo-seed.mjs
+ *   node tools/demo-seed.mjs            # 默认 http://127.0.0.1:3101
+ *   API_BASE=http://127.0.0.1:3101 node tools/demo-seed.mjs
  */
 
 import { MOCK } from '../assets/js/mock-data.js';
 import { EXPERT_CREATE_FIELDS, expertBody } from './expert-payload.mjs';
 
-const BASE = (process.env.API_BASE || 'http://127.0.0.1:3100').replace(/\/$/, '');
+const BASE = (process.env.API_BASE || 'http://127.0.0.1:3101').replace(/\/$/, '');
 const JSON_HEADERS = { 'content-type': 'application/json' };
 
 const KIND = { 容器: 'container', 服务器: 'server', 台式机: 'desktop', 笔记本: 'laptop' };

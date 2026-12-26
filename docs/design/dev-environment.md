@@ -2,7 +2,7 @@
 layer: design
 module: global
 status: current
-updated: 2026-11-18
+updated: 2026-12-26
 ---
 
 # 开发环境配置（本机实况）
@@ -16,8 +16,9 @@ updated: 2026-11-18
 - 第三方运行时依赖：准入后放 `assets/vendor/<name>/<version>/`，来源/版本/SHA-256/体积登记在 `design/dependencies.md`；下载后 `shasum -a 256` 核对，`npm run check:deps` 校验；运行时不得引用 CDN。
 - 启动方式与端口：
   - 默认端口 3000，可用环境变量 `PORT` 覆盖（例如 `PORT=3001 node server.js`）。
+  - 同机 `agent-flow-orchaster` 仓库根目录的 `./dev-env.sh` 是统一 dev 环境入口：orchaster `:3101`、UI `:3001`、client `:17891`；UI 3001 的 `/api/v1/*` 走同源 BFF 到 orchaster 3101。本仓库 `node server.js` 的 BFF 默认也指向 `:3101`。
   - 根路径 `/` 返回 302 跳转到 `/pages/workflow-list.html`。
-  - B1 后端默认 `http://127.0.0.1:3100`，可用 `API_BASE` 覆盖；BFF 超时/body 上限用 `BFF_TIMEOUT_MS` / `BFF_MAX_BODY`。
+  - B1 后端默认 `http://127.0.0.1:3101`，可用 `API_BASE` 覆盖；BFF 超时/body 上限用 `BFF_TIMEOUT_MS` / `BFF_MAX_BODY`。
   - 本次会话中以分离（detached）方式常驻运行，日志输出到 `/tmp/agentflow-server.log`。
 - 验证服务是否存活：`curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/pages/workflow-list.html`，期望 200；同源 BFF 用 `curl http://localhost:3000/healthz` 验证。
 

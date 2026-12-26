@@ -3,7 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { createBff } from '../../bff/index.js';
+import { createBff, DEFAULT_API_BASE } from '../../bff/index.js';
+
+test('默认 API_BASE 指向统一 dev 环境的 orchaster 3101', () => {
+  assert.equal(DEFAULT_API_BASE, 'http://127.0.0.1:3101');
+});
 
 function listen(server) {
   return new Promise((resolve) => {

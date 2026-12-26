@@ -76,13 +76,13 @@ updated: 2026-12-26
 |---|---|---|---|---|
 | 页面 JS | `DF` | `DF.renderShell` / 公共组件 | 同步，ESM import | 20 页统一外壳；禁止绕开 `DF` 自建弹层/表格 |
 | 页面 JS | `MOCK` | 集合读取 + 内存写 | 同步，ESM import | 只读为主；写只改内存 |
-| 页面 JS（B1 四类资产） | `API` | `/api/v1` DTO + `/skills/{id}/document` | HTTP，同源 | 四页直接用 DTO；文档视图只用 API-31 原文；不建客户端视图模型；不直连 3100 |
-| 工作流两页 | `workflow/data` | B3 `/api/v1/workflows*` | HTTP，同源 | 唯一读写入口；写带 `If-Match`；不直连 3100 |
+| 页面 JS（B1 四类资产） | `API` | `/api/v1` DTO + `/skills/{id}/document` | HTTP，同源 | 四页直接用 DTO；文档视图只用 API-31 原文；不建客户端视图模型；不直连 3101 |
+| 工作流两页 | `workflow/data` | B3 `/api/v1/workflows*` | HTTP，同源 | 唯一读写入口；写带 `If-Match`；不直连 3101 |
 | 工作流两页 | `workflow/model` / `validate` / `views` | 图映射、本地规则、纯视图 | 同步，ESM import | 不碰网络；`validate` 镜像 B3 规则 |
 | 工作流两页 / 运行详情 | `shared/canvas-geometry` | 画布几何与视口 transform | 同步，ESM import | 同一份连线几何；编辑器与运行页只各自组装 SVG/节点 HTML |
 | 运行两页与运行队列 | `run/data` | B4 `/api/v1/runs*`、启动端点与 `/api/v1/run-inputs` | HTTP，同源 | 唯一读写入口；不推断状态机、不缓存；含初始资料上传/删除/列表/内容 URL、client 文件/session 只读方法（含 `fileRawUrl`）、SSE/raw URL、超时续跑端点 |
 | 客户端工作区两页 | `client-workspaces/data` | `API-63`–`API-70` | HTTP，同源 | 工作区登记/解除、目录列表/读文本/建目录/图片 raw URL 的唯一数据入口；页面不直接 fetch client |
-| 计划任务三页 | `schedule/data` | API-71–84 的 14 个操作 | HTTP，同源 | 唯一读写入口；写带 `If-Match`；不直连 3100 |
+| 计划任务三页 | `schedule/data` | API-71–84 的 14 个操作 | HTTP，同源 | 唯一读写入口；写带 `If-Match`；不直连 3101 |
 | 计划任务三页 | `schedule/model` | 周期摘要、时区格式化、nextFire 原因、校验、预览 | 同步，ESM import | 无 DOM/网络；不计算 nextFireAt |
 | 计划任务三页 | `workflow/data` / `api.js` | `WorkflowSummary`、`HarnessSummary` | 异步 HTTP | 只按 ID 联查名称与停用提示 |
 | 计划任务三页 | `shared/workspace-picker` | `workspacePickerHtml` / `mountWorkspacePicker` | 同步，ESM import | 复用发起运行选择器；只借用最近路径偏好，不在保存时写入 |
@@ -220,13 +220,13 @@ updated: 2026-12-26
 | `CMP-analytics` | ✓ | ✓ | `SCN-0009` verified（4/4） | — |
 | `CMP-workspaces` | ✓ | ✓ | `SCN-0010` verified（4/4） | — |
 | `CMP-keys` | ✓ | ✓ | `SCN-0011` verified（4/4） | — |
-| `CMP-bff` | ✓ | — | `SCN-0012` verified（BFF 19/19） | — |
+| `CMP-bff` | ✓ | — | `SCN-0012` verified（BFF 20/20） | — |
 
 - 语法层：`node --check` 全部页面 JS、`bff/*.js`、`tests/bff/*.js`。
 - 结构层：`node tools/smoke-test.js`（Playwright WebKit；20/20 页面）。
 - 引擎层：`node tools/verify-user-menu.js`（需 Playwright WebKit 与运行中的 `:3000`）。
 - 业务场景层：`node tools/verify-m1-scenarios.js`（Playwright，各场景至少 3 正 1 反）+ `node tools/verify-client-workspaces.js`（SCN-0028–0030，14/14）+ `node tools/verify-scheduled-tasks.js`（SCN-0032–0034，21/21）；工作流：`npm run test:workflow`（纯逻辑 32/32 + SCN-0018 15/15 + SCN-0019 24/24）；B1 真实验证：`tools/verify-b1-pages.js`（读 4/4）；`tools/verify-b1-writes.js`（写 4/4，2026-10-30 已确认并清理）。
-- BFF 层：`npm run test:bff`（Node `node:test` + stub 上游；19 条契约断言，含 `If-None-Match`/304 与图片 raw 流式）。
+- BFF 层：`npm run test:bff`（Node `node:test` + stub 上游；20 条契约断言，含默认 API_BASE 3101、`If-None-Match`/304 与图片 raw 流式）。
 - 人工层：Safari 走查为发布门禁；未完成不宣称“浏览器全兼容”。
 - **M1 十页 + B1/Skill v2/Skill 专门页 + 客户端节点/工作区场景已 verified**：M1 40/40；全量 Playwright 场景见 `design/scenarios/_index.md`；专门页另加引擎层 29/29。
 

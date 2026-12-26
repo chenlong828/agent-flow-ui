@@ -3,7 +3,7 @@
 // 用法：node tools/import-experts.mjs [--dry-run] [--update]
 import { EXPERT_CREATE_FIELDS, EXPERT_PATCH_FIELDS, expertBody } from './expert-payload.mjs';
 
-const BASE = process.env.API_BASE || 'http://127.0.0.1:3100';
+const BASE = process.env.API_BASE || 'http://127.0.0.1:3101';
 const files = ['tools/experts-tx.json', 'tools/experts-web.json'];
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');

@@ -383,7 +383,7 @@ async function scn0021T3(browser) {
     const html = await page.content();
     assert.ok(!/sessionId/.test(html), 'DOM 不应出现 sessionId');
     assert.ok(!/attemptId/.test(html), 'DOM 不应出现 attemptId');
-    assert.ok(!requests.some(function (u) { return /sessionId|3100/.test(u); }), '请求不应出现 sessionId 或直连 3100');
+    assert.ok(!requests.some(function (u) { return /sessionId|3100|3101/.test(u); }), '请求不应出现 sessionId 或直连后端端口');
 
     noErrors(ctx);
   } finally {
@@ -453,7 +453,7 @@ async function scn0021T5(browser) {
 
     const html = await page.content();
     assert.ok(!/sessionId/.test(html), 'DOM 不应出现 sessionId');
-    assert.ok(!requests.some(function (u) { return /sessionId|3100/.test(u); }), '请求不应出现 sessionId 或直连 3100');
+    assert.ok(!requests.some(function (u) { return /sessionId|3100|3101/.test(u); }), '请求不应出现 sessionId 或直连后端端口');
     noErrors(ctx);
   } finally {
     await page.close();

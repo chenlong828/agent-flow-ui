@@ -11,7 +11,7 @@
 import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 
-const DEFAULT_API_BASE = 'http://127.0.0.1:3100';
+const DEFAULT_API_BASE = 'http://127.0.0.1:3101';
 const DEFAULT_TIMEOUT_MS = 10000;
 const DEFAULT_MAX_BODY = 25 * 1024 * 1024;
 /* API-60 整体包导入：文件上限 512 MiB，请求体再给 multipart 头留 1 MiB 余量；只放宽这一条路径。 */

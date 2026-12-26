@@ -8,7 +8,7 @@
  *  2. server.js 只做静态服务 + 把 /api/v1/* 与 /healthz 交给 bff.handle；不按 method 写业务路由。
  *  3. live 资产页（harnesses/harness-detail/tools/skills/experts/client-workspaces/client-workspace-explorer）不得引用 MOCK。
  *  4. 页面 HTML 只能加载自己的页面 JS 或登记过的共享模块。
- *  5. 页面/公共 JS 不得硬编码 B1 地址（127.0.0.1:3100 / localhost:3100）。
+ *  5. 页面/公共 JS 不得硬编码 B1 地址（127.0.0.1:3101 / localhost:3101；旧默认 3100 也算）。
  *  6. 受限共享模块只能被声明的页面加载：WSC→workspaces/workspace-detail；SK/SKILL_MD→skills/skill-detail；SKPM→experts/instance-detail。
  *
  * 不在这里判定的边：
@@ -103,7 +103,7 @@ for (const p of walk(pageDir, (f) => f.endsWith('.html'))) {
 }
 
 /* 5. 不得硬编码 B1 地址 */
-const apiLiteral = /(?:127\.0\.0\.1|localhost):3100/;
+const apiLiteral = /(?:127\.0\.0\.1|localhost):(?:3100|3101)/;
 for (const p of walk(path.join(ROOT, 'assets', 'js'), (f) => f.endsWith('.js'))) {
   if (apiLiteral.test(stripComments(read(p)))) err(`${rel(p)}: 不得硬编码 B1 地址（应经 BFF 同源路径）`);
 }

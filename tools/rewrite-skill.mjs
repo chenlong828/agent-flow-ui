@@ -2,7 +2,7 @@
 // 用法：
 //   node tools/rewrite-skill.mjs --skill "SVO 拆分" --body <正文文件> \
 //     [--delete references/旧.md]... [--add references/新.md=<本地路径>]...
-const BASE = process.env.API_BASE || 'http://127.0.0.1:3100';
+const BASE = process.env.API_BASE || 'http://127.0.0.1:3101';
 
 function arg(name) {
   const i = process.argv.indexOf('--' + name);

@@ -23,6 +23,8 @@ procedure: 2026-12-26-scheduled-tasks-ui
 - 测试：`tools/fake-schedule.js`（API-71–84 内存夹具、请求日志、失败注入）；`tools/verify-scheduled-tasks.js`（SCN-0032–0034 共 21 条，Playwright WebKit）；`tests/shared/schedule-{data,model}.test.js`（18 条纯逻辑）；`package.json` 增补 `test:scheduled-tasks` 与 check:syntax glob；`tools/verify-mock-pages.js` 的导航断言改为 9/11 项。
 - 文档：`REQ-0047`、`SCN-0032`–`SCN-0034`、`CMP-schedules` / `CMP-schedule-data` 规格、`architecture.md`、`ui-shell/spec.md`、`product.md`、README、`docs/README.md`、`dev-environment.md`、`roadmap.md` 与场景索引同步。
 
+- 后续修正（2026-12-26）：`agent-flow-ui` 的 BFF 默认 `API_BASE` 与相关文档/helper 默认端口由 3100 改为 3101（统一 dev 环境 orchaster 端口）；`tests/bff/bff.test.js` 增默认值断言，BFF 20/20。
+
 ## 3 验收对照
 
 | 验收 | 结果 |
@@ -36,7 +38,7 @@ procedure: 2026-12-26-scheduled-tasks-ui
 | 立即执行确认可选宏时间、不延迟、不写入记录；停用任务仍可执行；失败不造记录 | SCN-0034 T4/T5 通过 |
 | 删除保护与 `scheduled_task` 引用展示可跳转（触发器、工作流、Harness）；任务删除不取消已有运行 | SCN-0032 T7、SCN-0033 T6/T8 通过 |
 | 错误处理：400 字段、409 name_conflict/revision_conflict/invalid_state/referenced 保留输入不覆盖 | SCN-0032 T5/T6、SCN-0033 T7、SCN-0034 T5/T6 通过 |
-| 不引入运行时依赖、不回落 MOCK、不改 `run.start`/运行队列语义 | `npm test` 全量通过（含 118 场景、65 shared、BFF 19/19） |
+| 不引入运行时依赖、不回落 MOCK、不改 `run.start`/运行队列语义 | `npm test` 全量通过（含 118 场景、66 shared、BFF 20/20） |
 
 ## 4 验证记录
 
@@ -50,12 +52,12 @@ procedure: 2026-12-26-scheduled-tasks-ui
 | `npm run test:client-workspaces` | 20/20 |
 | `npm run test:scenarios` | 118 passed / 0 failed |
 | `npm run test:workflow` | 通过（SCN-0018 15/15、SCN-0019 28/28 等） |
-| `npm test` | 全量通过（test:shared 66/66、contract 8/8、BFF 19/19，含新增 21 条） |
-| 真实后端 | 本轮未做真实 dev 环境读写走查；以 fake B1 场景与全量门禁为准，人工 Safari 走查未做 |
+| `npm test` | 全量通过（test:shared 66/66、contract 8/8、BFF 20/20，含新增 21 条） |
+| 真实后端 | 2026-12-26 复核：统一 dev 环境 orchaster 3101 / UI 3001 在运行；经 3001 BFF 只读请求 `/api/v1/triggers`、`/api/v1/scheduled-tasks` 为 200（空列表）；把默认 API_BASE 改为 3101 后经本地临时服务器 `/healthz` 与这两个列表均 200。完整读写走查未做，人工 Safari 未做 |
 
 ## 5 边界与残留
 
-- 没有真实 dev 环境的后端读写走查；`api-handoff` 语义由 fake B1 与单测覆盖，不宣称人工 Safari 验收。后续可在有 3100 后端时补做真实读写。
+- 没有真实 dev 环境的后端读写走查；`api-handoff` 语义由 fake B1 与单测覆盖，不宣称人工 Safari 验收。2026-12-26 复核发现此前“3100 未启动即无 dev 环境”的判断不成立：统一 dev 环境 orchaster 在 3101、UI 在 3001；本轮只做了只读探测，已把默认 API_BASE 修正为 3101，写走查需另行确认后补做。
 - 列表只使用后端支持的过滤（`enabled` / `triggerId` / `workflowId`）；无搜索 `q`、无排序参数，关联列表最多取 200，查不到名称显示原始 ID。
 - 触发器的绑定任务数不展示；执行记录不能按状态筛选（无后端参数）、不能重试/取消记录；`started` 只表示运行已创建。
 - 一次性触发自动停用只显示「已停用 · 无下一次触发」，不新增「已完成」派生状态。
